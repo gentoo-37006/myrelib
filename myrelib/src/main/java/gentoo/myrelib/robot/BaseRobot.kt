@@ -5,16 +5,12 @@ import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.util.RobotLog
 import gentoo.myrelib.action.ActionInstance
 import gentoo.myrelib.action.ActionType
-import gentoo.myrelib.component.ActionController
-import gentoo.myrelib.component.Component
-import gentoo.myrelib.component.ComponentRegistry
-import gentoo.myrelib.component.MotionController
-import gentoo.myrelib.component.ComponentConfig
-import gentoo.myrelib.network.RobotTelemetryBridge
-import gentoo.myrelib.network.RecordingFiles
+import gentoo.myrelib.component.*
 import gentoo.myrelib.hardware.HardwareAccess
 import gentoo.myrelib.math.Pose
 import gentoo.myrelib.network.FieldPath
+import gentoo.myrelib.network.RecordingFiles
+import gentoo.myrelib.network.RobotTelemetryBridge
 import gentoo.myrelib.opmode.OpMode
 import gentoo.myrelib.recording.MatchRecorder
 import gentoo.myrelib.recording.RecordingConfig
@@ -179,7 +175,11 @@ abstract class BaseRobot {
         val active = session
         active.checkThread()
         sender.emit(active.state.name, force, record) { sample, now ->
-            if(currentSession === active) RobotTelemetryBridge.publish(sample, motion.activePath, now)
+            if(currentSession === active) RobotTelemetryBridge.publish(
+                sample,
+                motion.activePath,
+                now
+            )
         }
     }
 
@@ -322,8 +322,8 @@ abstract class BaseRobot {
 
     fun removeAllActions() = actions.removeAll()
 
-    internal fun reset(expected: RobotSession) {
-        if(currentSession === expected) reset()
+    internal fun reset(session: RobotSession) {
+        if(currentSession === session) reset()
     }
 
     /** End execution and revoke hardware, retaining component identity and ordinary fields. */

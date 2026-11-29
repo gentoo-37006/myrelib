@@ -22,9 +22,9 @@ abstract class RobotOpMode(
     override fun playTickPre() = robot.components.tick()
 
     override fun cleanup() {
-        val previous = attachedSession ?: return
+        val curSession = attachedSession ?: return
         try {
-            robot.reset(previous)
+            robot.reset(curSession)
         }
         finally {
             attachedSession = null
