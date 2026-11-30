@@ -40,7 +40,7 @@ mavenPublishing {
     configure(new JavaLibrary())
     pom {
         name = 'myrelib YB tools'
-        description = 'Generates Android Studio run configurations for FTC Sloth and full pushes.'
+        description = 'Provides FTC deployment, log, and Wi-Fi configuration tasks and Android Studio run configurations.'
     }
 }
 

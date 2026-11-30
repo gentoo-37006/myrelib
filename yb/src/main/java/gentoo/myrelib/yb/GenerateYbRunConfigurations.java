@@ -26,8 +26,7 @@ public abstract class GenerateYbRunConfigurations extends DefaultTask {
     }
 
     static void generate(Path project) throws IOException {
-        Path launcher = project.resolve(".gradle/myrelib/yb.jar");
-        installLauncher(launcher);
+        installLauncher(project);
 
         Path configurations = project.resolve(".idea/runConfigurations");
         Files.createDirectories(configurations);
@@ -35,13 +34,14 @@ public abstract class GenerateYbRunConfigurations extends DefaultTask {
         writeConfiguration(configurations.resolve("YbFullPush.xml"), "Full Push", "full");
     }
 
-    private static void installLauncher(Path launcher) throws IOException {
+    static Path installLauncher(Path project) throws IOException {
+        Path launcher = project.resolve(".gradle/myrelib/yb.jar");
         byte[] contents;
         try (InputStream source = Objects.requireNonNull(
                 GenerateYbRunConfigurations.class.getResourceAsStream("/yb-launcher.jar"))) {
             contents = source.readAllBytes();
         }
-        if (Files.isRegularFile(launcher) && Arrays.equals(contents, Files.readAllBytes(launcher))) return;
+        if (Files.isRegularFile(launcher) && Arrays.equals(contents, Files.readAllBytes(launcher))) return launcher;
 
         Files.createDirectories(launcher.getParent());
         Path temporary = Files.createTempFile(launcher.getParent(), "yb-", ".jar");
@@ -55,6 +55,7 @@ public abstract class GenerateYbRunConfigurations extends DefaultTask {
         } finally {
             Files.deleteIfExists(temporary);
         }
+        return launcher;
     }
 
     private static void writeConfiguration(Path path, String name, String mode) throws IOException {

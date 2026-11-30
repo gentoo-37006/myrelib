@@ -9,17 +9,21 @@ import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
-import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.validate
 
 class AutonProcessorProvider : SymbolProcessorProvider {
     override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor =
-        AutonProcessor(environment.codeGenerator, environment.logger)
+        AllianceOpModeProcessor(environment.codeGenerator, environment.logger)
 }
 
-private class AutonProcessor(
+private enum class OpModeKind(val marker: String, val ftcAnnotation: String, val label: String) {
+    AUTON(AUTON_ANNOTATION, FTC_AUTONOMOUS_ANNOTATION, "auton"),
+    TELEOP(TELEOP_ANNOTATION, FTC_TELEOP_ANNOTATION, "teleop"),
+}
+
+private class AllianceOpModeProcessor(
     private val codeGenerator: CodeGenerator,
     private val logger: KSPLogger
 ) : SymbolProcessor {
@@ -34,44 +38,51 @@ private class AutonProcessor(
 
         declarations.asSequence()
             .filter(KSAnnotated::validate)
-            .filter { it.hasDirectAnnotatedAutonBase() }
-            .forEach(::generateWrappers)
+            .forEach { declaration ->
+                declaration.directBaseKind()?.let { generateWrappers(declaration, it) }
+            }
 
         return deferred
     }
 
-    private fun KSClassDeclaration.hasDirectAnnotatedAutonBase(): Boolean =
-        superTypes.any { type ->
-            val directSupertype = type.resolve().declaration as? KSClassDeclaration
-                ?: return@any false
-            directSupertype.classKind == ClassKind.CLASS &&
-                directSupertype.annotations.any { it.isAutonAnnotation() }
+    private fun KSClassDeclaration.directBaseKind(): OpModeKind? {
+        val kinds = superTypes
+            .mapNotNull { it.resolve().declaration as? KSClassDeclaration }
+            .filter { it.classKind == ClassKind.CLASS }
+            .flatMap { it.annotations }
+            .mapNotNull { annotation ->
+                val name = annotation.annotationType.resolve().declaration.qualifiedName?.asString()
+                OpModeKind.entries.firstOrNull { it.marker == name }
+            }
+            .toSet()
+        if(kinds.size > 1) {
+            logger.error("An alliance opmode base must use either @Auton or @Teleop", this)
         }
+        return kinds.singleOrNull()
+    }
 
-    private fun KSAnnotation.isAutonAnnotation(): Boolean =
-        annotationType.resolve().declaration.qualifiedName?.asString() == AUTON_ANNOTATION
-
-    private fun generateWrappers(declaration: KSClassDeclaration) {
+    private fun generateWrappers(declaration: KSClassDeclaration, kind: OpModeKind) {
+        val opModeClasses = "Alliance ${kind.label} classes"
         val qualifiedName = declaration.qualifiedName?.asString()
         val containingFile = declaration.containingFile
         if(qualifiedName == null || containingFile == null) {
-            logger.error("Alliance auton classes must be top-level source declarations", declaration)
+            logger.error("$opModeClasses must be top-level source declarations", declaration)
             return
         }
         if(declaration.parentDeclaration != null) {
-            logger.error("Alliance auton classes must be top-level", declaration)
+            logger.error("$opModeClasses must be top-level", declaration)
             return
         }
         if(declaration.classKind != ClassKind.CLASS) {
-            logger.error("Alliance autons must be classes", declaration)
+            logger.error("Alliance ${kind.label}s must be classes", declaration)
             return
         }
         if(Modifier.PRIVATE in declaration.modifiers) {
-            logger.error("Alliance auton classes must be visible to generated wrappers", declaration)
+            logger.error("$opModeClasses must be visible to generated wrappers", declaration)
             return
         }
         if(Modifier.OPEN !in declaration.modifiers && Modifier.ABSTRACT !in declaration.modifiers) {
-            logger.error("Alliance auton classes must be open so generated wrappers can extend them", declaration)
+            logger.error("$opModeClasses must be open so generated wrappers can extend them", declaration)
             return
         }
 
@@ -81,13 +92,13 @@ private class AutonProcessor(
             parameters.single().type.resolve().declaration.qualifiedName?.asString() == ALLIANCE_CLASS
         if(!acceptsAlliance) {
             logger.error(
-                "Alliance auton classes must have exactly one constructor parameter of type $ALLIANCE_CLASS",
+                "$opModeClasses must have exactly one constructor parameter of type $ALLIANCE_CLASS",
                 declaration
             )
             return
         }
         if(constructor != null && Modifier.PRIVATE in constructor.modifiers) {
-            logger.error("Alliance auton constructors must be visible to generated wrappers", constructor)
+            logger.error("Alliance ${kind.label} constructors must be visible to generated wrappers", constructor)
             return
         }
 
@@ -101,7 +112,7 @@ private class AutonProcessor(
             val previousDeclaration = generatedClasses.putIfAbsent(generatedQualifiedName, qualifiedName)
             if(previousDeclaration != null && previousDeclaration != qualifiedName) {
                 logger.error(
-                    "$generatedQualifiedName would be generated for more than one auton class",
+                    "$generatedQualifiedName would be generated for more than one ${kind.label} class",
                     declaration
                 )
                 return@forEach
@@ -117,10 +128,8 @@ private class AutonProcessor(
                     writer.appendLine("package $generatedPackage")
                     writer.appendLine()
                 }
-                writer.appendLine(
-                    "@$FTC_AUTONOMOUS_ANNOTATION(" +
-                        "group = \"$displayName\", preselectTeleOp = \"$displayName\")"
-                )
+                val preselect = if(kind == OpModeKind.AUTON) ", preselectTeleOp = \"$displayName\"" else ""
+                writer.appendLine("@${kind.ftcAnnotation}(group = \"$displayName\"$preselect)")
                 writer.appendLine("class $generatedName : $qualifiedName($ALLIANCE_CLASS.$enumName)")
             }
         }

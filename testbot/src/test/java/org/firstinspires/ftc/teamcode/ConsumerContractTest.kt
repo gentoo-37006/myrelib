@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode
 import android.content.ContextWrapper
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
 import com.qualcomm.robotcore.eventloop.opmode.OpMode
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.Gamepad
 import com.qualcomm.robotcore.hardware.HardwareMap
 import gentoo.myrelib.hardware.HardwareAccess
@@ -13,6 +14,9 @@ import gentoo.myrelib.opmode.Teleop
 import gentoo.myrelib.util.Alliance
 import org.firstinspires.ftc.teamcode.action.ClawActions
 import org.firstinspires.ftc.teamcode.component.Claw
+import org.firstinspires.ftc.teamcode.opmode.Blue_TestTeleOp
+import org.firstinspires.ftc.teamcode.opmode.Red_TestTeleOp
+import org.firstinspires.ftc.teamcode.opmode.TestTeleOp
 import org.firstinspires.ftc.teamcode.opmode.routines.Blue_FrameworkSmokeAuton
 import org.firstinspires.ftc.teamcode.opmode.routines.Blue_SmokeAuton
 import org.firstinspires.ftc.teamcode.opmode.routines.FrameworkSmokeAuton
@@ -64,6 +68,8 @@ class ConsumerContractTest {
         val hardware = FakeHardware(appContext())
         var operatorPresses = 0
         val opMode = object : Teleop(Alliance.BLUE) {
+            override val startPose = Alliance.BLUE to Pose()
+
             override fun driverBindings(gamepad: GamepadTriggers) {
                 gamepad.a.onChange(ClawActions.HOLD_OPEN)
             }
@@ -115,6 +121,8 @@ class ConsumerContractTest {
     fun `teleop cleanup preserves an attachment failure before inputs exist`() {
         val failure = IllegalStateException("Test hardware lookup failed")
         val opMode = object : Teleop(Alliance.BLUE) {
+            override val startPose = Alliance.BLUE to Pose()
+
             override fun driverBindings(gamepad: GamepadTriggers) = Unit
             override fun operatorBindings(gamepad: GamepadTriggers) = Unit
         }
@@ -239,6 +247,22 @@ class ConsumerContractTest {
             assertEquals(Claw.State.OPEN, Robot.claw.state)
             assertTrue(Robot.runningActions.isEmpty())
         }
+    }
+
+    @Test
+    fun `real KSP consumer generates registered teleops for both alliances`() {
+        val wrappers = listOf(
+            Triple(Blue_TestTeleOp::class.java, Alliance.BLUE, "Blue"),
+            Triple(Red_TestTeleOp::class.java, Alliance.RED, "Red"),
+        )
+        for((wrapper, alliance, group) in wrappers) {
+            assertEquals(TestTeleOp::class.java, wrapper.superclass)
+            assertEquals(TestTeleOp::class.java.packageName, wrapper.packageName)
+            assertEquals(alliance, wrapper.getDeclaredConstructor().newInstance().alliance)
+            assertEquals(group, requireNotNull(wrapper.getAnnotation(TeleOp::class.java)).group)
+            assertNull(wrapper.getAnnotation(Autonomous::class.java))
+        }
+        assertNull(TestTeleOp::class.java.getAnnotation(TeleOp::class.java))
     }
 
     @Test

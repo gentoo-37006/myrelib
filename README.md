@@ -48,7 +48,7 @@ selector to opt into a new major, or use the same exact version for both
 dependencies to pin a build. Gradle caches dynamic versions for 24 hours by
 default. Use `--refresh-dependencies` to check for a new release immediately.
 
-## YB run configurations
+## YB Gradle tasks and run configurations
 
 Projects using Sloth can add the YB plugin to their root `build.gradle`.
 After the plugin is available on Maven Central, add `mavenCentral()` to
@@ -69,15 +69,28 @@ local **Sloth Push** and **Full Push** configurations when Gradle loads the
 project. Each runs the packaged YB script with Python 3. The **yb → genYbRuns**
 task is also available in the Gradle panel for regenerating the local files.
 
-YB reuses its existing Wi-Fi configuration. On a new computer, configure it
-once from the project root with
-`java -jar .gradle/myrelib/yb.jar config --ssid <SSID> --password <PASSWORD>`.
+The Gradle tasks appear in the **yb** group. Run them from the project root.
+
+| Task | Options |
+| --- | --- |
+| `ybPush` | `--type sloth` (default) or `--type full`, plus `--usb`, `--adb`, `--verbose`, or `--no-launch` |
+| `ybLog` | Streams logs by default. Use `--dump` for buffered logs, `--crash` for the crash buffer, or `--usb` for a cable. |
+| `ybConfig` | Shows the saved Wi-Fi settings. Pass both `--ssid` and `--password` to update them. |
+
+```sh
+./gradlew ybConfig --ssid='Robot Wi-Fi' --password='<PASSWORD>'
+./gradlew ybPush
+./gradlew ybPush --type full
+./gradlew ybLog --dump --usb
+```
+
+Use `./gradlew help --task ybPush` to list the options for a task.
 
 **Full Push** tries the Control Hub's built-in HTTP updater over Wi-Fi. It falls
 back to ADB if the updater is unavailable before uploading. Both paths require
 the installed app's signing key and leave the existing app installed if the
-signatures conflict. Use `push full --adb` to force ADB and pair this computer
-for Sloth HTTP hot loads, or `push full --usb` to push over a cable.
+signatures conflict. Use `./gradlew ybPush --type full --adb` to force ADB and
+pair this computer for Sloth HTTP hot loads.
 
 ## Publish a release
 
@@ -225,6 +238,11 @@ call `Robot.startOpMode(this, alliance = ...)`, `Robot.start()`, and
 `Robot.reset()` themselves and manage inputs and bulk caching. Persistence ends
 when the robot singleton is replaced or the app restarts. Physical references
 also depend on the underlying sensors.
+
+The KSP processor generates `Blue_<Class>` and `Red_<Class>` in the same package
+as each direct subclass of myrelib's `Auton` or `Teleop`. Declare the subclass
+`open` with a single `Alliance` constructor parameter. To mark your own teleop
+base, use `gentoo.myrelib.opmode.annotation.Teleop`.
 
 ## Initialization and recording
 

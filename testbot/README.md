@@ -34,6 +34,7 @@ robot, or configured devices. Results appear in
 - `opmode/TestTeleOp.kt`: hold gamepad A to open, release to close. It extends
   `Teleop`, which polls inputs before the component-registry tick that runs
   the scheduler. `RobotOpMode` owns session setup and cleanup for both examples.
+  KSP registers `Blue_TestTeleOp` and `Red_TestTeleOp` in the same package.
 - `opmode/TestAuton.kt` and `opmode/routines/SmokeAuton.kt`: annotated base and
   direct subclass using an alliance-aware sequence with actions and a path. The
   auton explicitly starts and samples recording; teleop omits recording.

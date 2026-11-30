@@ -982,7 +982,10 @@ def gradle_environment():
 
 def run_gradle_task(task, offline=False, rerun=False):
     command = [gradlew_path()]
-    if offline:
+    project_cache = os.environ.get("YB_GRADLE_PROJECT_CACHE_DIR")
+    if project_cache:
+        command.extend(["--project-cache-dir", project_cache])
+    if offline or os.environ.get("YB_GRADLE_OFFLINE") == "1":
         command.append("--offline")
     if rerun:
         command.append("--rerun-tasks")
@@ -1372,7 +1375,8 @@ def main():
     # Config command
     config_parser = subparsers.add_parser("config", help="Set or view Control Hub Wi-Fi credentials")
     config_parser.add_argument("--ssid", help="Control Hub Wi-Fi SSID")
-    config_parser.add_argument("--password", help="Control Hub Wi-Fi Password")
+    config_parser.add_argument("--password", default=os.environ.get("YB_CONFIG_PASSWORD"),
+                               help="Control Hub Wi-Fi Password")
 
     # Log command
     log_parser = subparsers.add_parser("log", help="Read the robot's logcat over wifi (or a cable, with --usb)")
