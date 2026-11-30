@@ -1,10 +1,9 @@
 package gentoo.myrelib.pathing
 
 /**
- * Marks the base class whose direct subclasses define alliance-neutral FTC autons.
- *
- * The myrelib KSP processor generates Blue and Red FTC opmode wrappers in each direct
- * subclass's package. Indirect subclasses are deliberately ignored.
+ * Marks a base for alliance-neutral FTC autons.
+ * KSP follows abstract subclasses and generates Blue and Red wrappers in the package
+ * of the first concrete, open class on each branch.
  */
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.BINARY)

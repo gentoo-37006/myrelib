@@ -8,7 +8,9 @@ import org.firstinspires.ftc.teamcode.action.ClawActions
 import org.firstinspires.ftc.teamcode.robot.Robot
 
 // Initialize the sandbox robot before Teleop looks up the singleton.
-open class TestTeleOp(alliance: Alliance) : Teleop(Robot.run { alliance }) {
+abstract class BasicTeleop(alliance: Alliance) : Teleop(Robot.run { alliance })
+
+open class TestTeleOp(alliance: Alliance) : BasicTeleop(alliance) {
     override val startPose = Alliance.BLUE to Pose(0.0, 0.0)
 
     override fun driverBindings(gamepad: GamepadTriggers) {

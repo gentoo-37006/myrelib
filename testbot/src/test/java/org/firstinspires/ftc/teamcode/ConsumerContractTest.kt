@@ -250,7 +250,7 @@ class ConsumerContractTest {
     }
 
     @Test
-    fun `real KSP consumer generates registered teleops for both alliances`() {
+    fun `real KSP consumer follows abstract teleop bases for both alliances`() {
         val wrappers = listOf(
             Triple(Blue_TestTeleOp::class.java, Alliance.BLUE, "Blue"),
             Triple(Red_TestTeleOp::class.java, Alliance.RED, "Red"),
@@ -263,10 +263,15 @@ class ConsumerContractTest {
             assertNull(wrapper.getAnnotation(Autonomous::class.java))
         }
         assertNull(TestTeleOp::class.java.getAnnotation(TeleOp::class.java))
+        for(prefix in listOf("Blue", "Red")) {
+            assertThrows(ClassNotFoundException::class.java) {
+                Class.forName("${TestTeleOp::class.java.packageName}.${prefix}_BasicTeleop")
+            }
+        }
     }
 
     @Test
-    fun `real KSP consumer generates only direct subclass wrappers in the subclass package`() {
+    fun `real KSP consumer generates auton wrappers at the first open concrete class`() {
         val autons = mapOf(
             SmokeAuton::class.java to listOf(Blue_SmokeAuton::class.java, Red_SmokeAuton::class.java),
             FrameworkSmokeAuton::class.java to listOf(Blue_FrameworkSmokeAuton::class.java, Red_FrameworkSmokeAuton::class.java),
@@ -286,6 +291,8 @@ class ConsumerContractTest {
             for(name in listOf(
                 "gentoo.myrelib.opmode.${prefix}_Auton",
                 "org.firstinspires.ftc.teamcode.opmode.${prefix}_TestAuton",
+                "org.firstinspires.ftc.teamcode.opmode.routines.${prefix}_FrameworkAutonBase",
+                "org.firstinspires.ftc.teamcode.opmode.routines.${prefix}_FinalFrameworkAuton",
                 "org.firstinspires.ftc.teamcode.opmode.routines.${prefix}_IndirectSmokeAuton",
             )) {
                 assertThrows(ClassNotFoundException::class.java) {

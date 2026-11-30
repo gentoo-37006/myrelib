@@ -39,27 +39,41 @@ private class AllianceOpModeProcessor(
         declarations.asSequence()
             .filter(KSAnnotated::validate)
             .forEach { declaration ->
-                declaration.directBaseKind()?.let { generateWrappers(declaration, it) }
+                declaration.allianceBaseKind()?.let { generateWrappers(declaration, it) }
             }
 
         return deferred
     }
 
-    private fun KSClassDeclaration.directBaseKind(): OpModeKind? {
-        val kinds = superTypes
-            .mapNotNull { it.resolve().declaration as? KSClassDeclaration }
-            .filter { it.classKind == ClassKind.CLASS }
-            .flatMap { it.annotations }
-            .mapNotNull { annotation ->
+    private fun KSClassDeclaration.allianceBaseKind(): OpModeKind? {
+        if(classKind != ClassKind.CLASS || Modifier.OPEN !in modifiers || isAbstractClass()) return null
+
+        var base = superclass()
+        while(base != null) {
+            val kinds = base.annotations.mapNotNull { annotation ->
                 val name = annotation.annotationType.resolve().declaration.qualifiedName?.asString()
                 OpModeKind.entries.firstOrNull { it.marker == name }
+            }.toSet()
+            if(kinds.size > 1) {
+                logger.error("An alliance opmode base must use either @Auton or @Teleop", this)
+                return null
             }
-            .toSet()
-        if(kinds.size > 1) {
-            logger.error("An alliance opmode base must use either @Auton or @Teleop", this)
+            if(kinds.isNotEmpty()) return kinds.single()
+
+            // A concrete superclass already represents this branch.
+            if(!base.isAbstractClass()) return null
+            base = base.superclass()
         }
-        return kinds.singleOrNull()
+        return null
     }
+
+    private fun KSClassDeclaration.superclass(): KSClassDeclaration? =
+        superTypes
+            .mapNotNull { it.resolve().declaration as? KSClassDeclaration }
+            .firstOrNull { it.classKind == ClassKind.CLASS }
+
+    private fun KSClassDeclaration.isAbstractClass(): Boolean =
+        Modifier.ABSTRACT in modifiers || Modifier.SEALED in modifiers
 
     private fun generateWrappers(declaration: KSClassDeclaration, kind: OpModeKind) {
         val opModeClasses = "Alliance ${kind.label} classes"
@@ -73,16 +87,8 @@ private class AllianceOpModeProcessor(
             logger.error("$opModeClasses must be top-level", declaration)
             return
         }
-        if(declaration.classKind != ClassKind.CLASS) {
-            logger.error("Alliance ${kind.label}s must be classes", declaration)
-            return
-        }
         if(Modifier.PRIVATE in declaration.modifiers) {
             logger.error("$opModeClasses must be visible to generated wrappers", declaration)
-            return
-        }
-        if(Modifier.OPEN !in declaration.modifiers && Modifier.ABSTRACT !in declaration.modifiers) {
-            logger.error("$opModeClasses must be open so generated wrappers can extend them", declaration)
             return
         }
 

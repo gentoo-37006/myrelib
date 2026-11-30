@@ -32,8 +32,9 @@ robot, or configured devices. Results appear in
 - `action/ClawActions.kt`: parameterized one-shot commands and a cancellable
   hold-open action that claims the claw as a requirement.
 - `opmode/TestTeleOp.kt`: hold gamepad A to open, release to close. It extends
-  `Teleop`, which polls inputs before the component-registry tick that runs
-  the scheduler. `RobotOpMode` owns session setup and cleanup for both examples.
+  `Teleop` through the abstract `BasicTeleop`. `Teleop` polls inputs before
+  the component-registry tick that runs the scheduler. `RobotOpMode` owns
+  session setup and cleanup for both examples.
   KSP registers `Blue_TestTeleOp` and `Red_TestTeleOp` in the same package.
 - `opmode/TestAuton.kt` and `opmode/routines/SmokeAuton.kt`: annotated base and
   direct subclass using an alliance-aware sequence with actions and a path. The
@@ -44,8 +45,9 @@ robot, or configured devices. Results appear in
 
 KSP generates `Blue_SmokeAuton` and `Red_SmokeAuton` in
 `org.firstinspires.ftc.teamcode.opmode.routines`, beside `SmokeAuton`. The
-`FrameworkSmokeAuton` fixture exercises the same behavior with myrelib's
-annotated base. The base and `IndirectSmokeAuton` receive no wrappers.
+`FrameworkSmokeAuton` fixture exercises generation through an abstract class
+above it. `IndirectSmokeAuton` extends the concrete `SmokeAuton`, which
+already has wrappers for that branch.
 Inspect outputs in `build/generated/ksp/debug/kotlin/` after a debug build.
 
 ## Hardware and deployment

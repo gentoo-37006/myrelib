@@ -146,12 +146,12 @@ Fail when there is no cached archive.
 Keep the built viewer out of the repository.
 
 `@Auton` and `@Teleop` mark base classes. The processor generates blue/red FTC
-wrappers only for their direct subclasses, in each subclass's own package. The
-annotated bases can come from a dependency, including myrelib's `opmode.Auton`
-and `opmode.Teleop`. Base and indirect subclasses do not generate wrappers.
-The processor must not depend
-on a season project. Derive qualified names and alliance constants from class
-references when building the processor so its JVM runtime can run without
-Android AARs on its classpath.
+wrappers for the first concrete, open subclass on each branch, in that
+subclass's own package. Follow abstract classes between it and the annotated
+base. The annotated bases can come from a dependency, including myrelib's
+`opmode.Auton` and `opmode.Teleop`. The processor must not depend on a season
+project. Derive qualified names and alliance constants from class references
+when building the processor so its JVM runtime can run without Android AARs on
+its classpath.
 
 Never modify the original `biobuzz-2027` project as part of work in this repository.

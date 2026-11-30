@@ -22,8 +22,12 @@ internal fun smokeSequence(alliance: Alliance): AutonSequence =
         .run(ClawActions.SET_CLAW(Claw.State.OPEN))
         .build()
 
-/** Processor fixture: indirect subclasses must not receive alliance wrappers. */
-class IndirectSmokeAuton(alliance: Alliance) : SmokeAuton(alliance)
+/** Processor fixture for a subclass below an already-generated concrete opmode. */
+open class IndirectSmokeAuton(alliance: Alliance) : SmokeAuton(alliance)
 
 /** Processor fixture for an annotated base class from the myrelib dependency. */
-open class FrameworkSmokeAuton(alliance: Alliance) : Auton(alliance, { autonSequence(Alliance.BLUE) })
+abstract class FrameworkAutonBase(alliance: Alliance) : Auton(alliance, { autonSequence(Alliance.BLUE) })
+
+open class FrameworkSmokeAuton(alliance: Alliance) : FrameworkAutonBase(alliance)
+
+class FinalFrameworkAuton(alliance: Alliance) : FrameworkAutonBase(alliance)
