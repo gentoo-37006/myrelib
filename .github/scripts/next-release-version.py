@@ -1,21 +1,61 @@
+import math
 import re
+import sys
+import time
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 
+RATE_LIMIT_DELAYS = (15, 45)
+MAX_RATE_LIMIT_DELAY = 60
+
+
+def rate_limit_delay(retry_after, fallback):
+    if not retry_after:
+        return fallback
+    try:
+        seconds = int(retry_after)
+    except ValueError:
+        try:
+            seconds = math.ceil(parsedate_to_datetime(retry_after).timestamp() - time.time())
+        except (ValueError, OverflowError, OSError):
+            return fallback
+    return max(fallback, seconds)
+
+
 def published_versions(group, artifact):
     path = group.replace(".", "/")
     url = f"https://repo.maven.apache.org/maven2/{path}/{artifact}/maven-metadata.xml"
     request = Request(url, headers={"Cache-Control": "no-cache"})
-    try:
-        with urlopen(request, timeout=30) as response:
-            metadata = ElementTree.parse(response).getroot()
-    except HTTPError as error:
-        if error.code == 404:
-            return []
-        raise
+    for attempt in range(len(RATE_LIMIT_DELAYS) + 1):
+        try:
+            with urlopen(request, timeout=30) as response:
+                metadata = ElementTree.parse(response).getroot()
+            break
+        except HTTPError as error:
+            if error.code == 404:
+                error.close()
+                return []
+            if error.code != 429:
+                raise
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            error.close()
+            if attempt == len(RATE_LIMIT_DELAYS):
+                raise SystemExit(
+                    f"Maven Central is still rate-limiting version lookup for {group}:{artifact}. "
+                    "Run the publish workflow again after the rate limit clears."
+                ) from None
+            delay = rate_limit_delay(retry_after, RATE_LIMIT_DELAYS[attempt])
+            if delay > MAX_RATE_LIMIT_DELAY:
+                raise SystemExit(
+                    f"Maven Central asks to wait {delay}s before retrying version lookup for "
+                    f"{group}:{artifact}. Run the publish workflow again after that delay."
+                ) from None
+            print(f"Maven Central rate-limited {group}:{artifact}. Retrying in {delay}s.", file=sys.stderr)
+            time.sleep(delay)
 
     if metadata.findtext("{*}groupId") != group or metadata.findtext("{*}artifactId") != artifact:
         raise ValueError(f"Unexpected Maven metadata at {url}")
