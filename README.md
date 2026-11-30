@@ -242,8 +242,8 @@ also depend on the underlying sensors.
 The KSP processor follows abstract subclasses of myrelib's `Auton` or
 `Teleop`. On each branch it generates `Blue_<Class>` and `Red_<Class>` in the
 first concrete, `open` subclass's package. Give that subclass a single
-`Alliance` constructor parameter. To mark your own teleop base, use
-`gentoo.myrelib.opmode.annotation.Teleop`.
+`Alliance` constructor parameter. To mark your own opmode base, use `@Auton`
+or `@Teleop` from `gentoo.myrelib.opmode.annotation`.
 
 ## Initialization and recording
 

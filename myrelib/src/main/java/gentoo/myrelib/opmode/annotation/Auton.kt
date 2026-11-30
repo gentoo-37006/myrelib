@@ -1,4 +1,4 @@
-package gentoo.myrelib.pathing
+package gentoo.myrelib.opmode.annotation
 
 /**
  * Marks a base for alliance-neutral FTC autons.

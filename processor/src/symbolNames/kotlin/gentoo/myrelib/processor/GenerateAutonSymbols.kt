@@ -2,8 +2,8 @@ package gentoo.myrelib.processor
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
+import gentoo.myrelib.opmode.annotation.Auton
 import gentoo.myrelib.opmode.annotation.Teleop
-import gentoo.myrelib.pathing.Auton
 import gentoo.myrelib.util.Alliance
 import java.io.File
 

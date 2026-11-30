@@ -1,6 +1,6 @@
 package gentoo.myrelib.opmode
 
-import gentoo.myrelib.pathing.Auton
+import gentoo.myrelib.opmode.annotation.Auton
 import gentoo.myrelib.pathing.AutonSequence
 import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.Alliance

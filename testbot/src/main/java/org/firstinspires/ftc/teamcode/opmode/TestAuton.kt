@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmode
 
 import gentoo.myrelib.opmode.RobotOpMode
-import gentoo.myrelib.pathing.Auton
+import gentoo.myrelib.opmode.annotation.Auton
 import gentoo.myrelib.pathing.AutonSequence
 import gentoo.myrelib.util.Alliance
 import org.firstinspires.ftc.teamcode.robot.Robot
