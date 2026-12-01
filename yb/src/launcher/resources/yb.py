@@ -153,7 +153,8 @@ def format_command(cmd):
 def run_cmd_live(cmd, env=None):
     # Run a command with live streaming output, collecting it as we go so a
     # failure can be matched against KNOWN_FAILURES afterwards.
-    print(f"> {' '.join(cmd)}")
+    if VERBOSE:
+        print(f"> {format_command(cmd)}")
     process = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -981,7 +982,7 @@ def gradle_environment():
 
 
 def run_gradle_task(task, offline=False, rerun=False):
-    command = [gradlew_path()]
+    command = [gradlew_path(), "--console=plain"]
     project_cache = os.environ.get("YB_GRADLE_PROJECT_CACHE_DIR")
     if project_cache:
         command.extend(["--project-cache-dir", project_cache])
@@ -990,23 +991,10 @@ def run_gradle_task(task, offline=False, rerun=False):
     if rerun:
         command.append("--rerun-tasks")
     command.append(task)
-    environment = gradle_environment()
-    if VERBOSE:
-        code, output = run_cmd_live(command, env=environment)
-    else:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            env=environment,
-        )
-        code = result.returncode
-        output = result.stdout + result.stderr
+    code, output = run_cmd_live(command, env=gradle_environment())
     if code != 0:
         if not explain_failure(output):
             print(f"Gradle task {task} failed with code {code}.")
-            if not VERBOSE:
-                print("Run the same command with -v to see Gradle's output.")
         sys.exit(code)
 
 

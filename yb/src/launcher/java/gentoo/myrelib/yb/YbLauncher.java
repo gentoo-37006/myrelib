@@ -38,6 +38,8 @@ public class YbLauncher {
 
     private static Process launch(List<String> interpreter, Path script, String[] args) throws IOException {
         List<String> command = new ArrayList<>(interpreter);
+        // Gradle pipes the output, so Python needs unbuffered stdout and stderr.
+        command.add("-u");
         command.add(script.toString());
         command.addAll(Arrays.asList(args));
         ProcessBuilder process = new ProcessBuilder(command).inheritIO();

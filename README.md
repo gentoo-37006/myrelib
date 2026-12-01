@@ -65,9 +65,11 @@ apply plugin: 'io.github.gentoo-37006.myrelib.yb'
 ```
 
 Open the project in Android Studio or sync it with Gradle. The plugin creates
-local **Sloth Push** and **Full Push** configurations when Gradle loads the
-project. Each runs the packaged YB script with Python 3. The **yb → genYbRuns**
-task is also available in the Gradle panel for regenerating the local files.
+local Gradle run configurations for **Sloth Push** (`ybPush --type sloth`) and
+**Full Push** (`ybPush --type full`). The **yb → genYbRuns** task is also available
+in the Gradle panel for regenerating the local files. YB's console output appears
+live in Gradle, including Wi-Fi connection progress, push status, build output,
+and logcat.
 
 The Gradle tasks appear in the **yb** group. Run them from the project root.
 

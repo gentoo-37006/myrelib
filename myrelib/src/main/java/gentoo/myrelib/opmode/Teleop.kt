@@ -6,6 +6,8 @@ import gentoo.myrelib.math.Pose
 import gentoo.myrelib.opmode.annotation.Teleop
 import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.Alliance
+import gentoo.myrelib.util.DEFAULT_TELEOP_RESTORE_PHASES
+import gentoo.myrelib.util.PoseRepository
 import gentoo.myrelib.util.cleanupAll
 
 /** Driver-controlled opmode with per-run gamepad bindings. */
@@ -25,12 +27,22 @@ abstract class Teleop(
         operatorBindings(inputs.operator)
 
         val (poseAlliance, pose) = startPose
-        BaseRobot.INSTANCE.motion.setPose(if(poseAlliance == alliance) pose else pose.invert())
+        val startPose = if(poseAlliance == alliance) pose else pose.invert()
+        val restoredPose = PoseRepository.restoreForTeleop(alliance, DEFAULT_TELEOP_RESTORE_PHASES)
+        PoseRepository.endTracking()
+        restoredPose?.apply { BaseRobot.INSTANCE.motion.setPose(this.pose) }
+            ?: BaseRobot.INSTANCE.motion.setPose(startPose)
     }
 
     protected abstract fun driverBindings(gamepad: GamepadTriggers)
 
     protected abstract fun operatorBindings(gamepad: GamepadTriggers)
+
+    override fun playStartPre() {
+        super.playStartPre()
+        PoseRepository.beginTeleopTracking(alliance)
+        BaseRobot.INSTANCE.strictPose?.let { PoseRepository.record(it) }
+    }
 
     override fun playTickPre() {
         inputs.poll()
@@ -38,6 +50,10 @@ abstract class Teleop(
     }
 
     override fun cleanup() {
-        cleanupAll({ if(::inputs.isInitialized) inputs.clear() }, { super.cleanup() })
+        cleanupAll(
+            { PoseRepository.completeTeleopTracking(BaseRobot.INSTANCE.strictPose) },
+            { if(::inputs.isInitialized) inputs.clear() },
+            { super.cleanup() }
+        )
     }
 }

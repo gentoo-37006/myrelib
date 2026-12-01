@@ -24,7 +24,7 @@ sourceSets {
     launcher
 }
 
-// Embed the standalone launcher so IDE runs need neither Gradle nor an IDE plugin.
+// Embed the Python launcher used by the YB tasks.
 def launcherJar = tasks.register('launcherJar', Jar) {
     archiveClassifier = 'launcher'
     from(sourceSets.launcher.output)

@@ -15,8 +15,8 @@ abstract class RobotOpMode(
         attachedSession = robot.startOpMode(this, alliance, robot.config)
     }
 
-    final override fun initTickPre() = robot.components.tick()
-    final override fun playStartPre() = robot.start()
+    override fun initTickPre() = robot.components.tick()
+    override fun playStartPre() = robot.start()
     override fun playTickPre() = robot.components.tick()
 
     override fun cleanup() {

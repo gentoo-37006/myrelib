@@ -7,6 +7,7 @@ import org.gradle.api.tasks.TaskAction;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -26,8 +27,6 @@ public abstract class GenerateYbRunConfigurations extends DefaultTask {
     }
 
     static void generate(Path project) throws IOException {
-        installLauncher(project);
-
         Path configurations = project.resolve(".idea/runConfigurations");
         Files.createDirectories(configurations);
         writeConfiguration(configurations.resolve("YbSlothPush.xml"), "Sloth Push", "sloth");
@@ -43,23 +42,55 @@ public abstract class GenerateYbRunConfigurations extends DefaultTask {
         }
         if (Files.isRegularFile(launcher) && Arrays.equals(contents, Files.readAllBytes(launcher))) return launcher;
 
-        Files.createDirectories(launcher.getParent());
-        Path temporary = Files.createTempFile(launcher.getParent(), "yb-", ".jar");
+        replaceFile(launcher, contents);
+        return launcher;
+    }
+
+    private static void replaceFile(Path path, byte[] contents) throws IOException {
+        Files.createDirectories(path.getParent());
+        Path temporary = Files.createTempFile(path.getParent(), "yb-", ".tmp");
         try {
             Files.write(temporary, contents);
             try {
-                Files.move(temporary, launcher, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ignored) {
-                Files.move(temporary, launcher, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
             Files.deleteIfExists(temporary);
         }
-        return launcher;
     }
 
     private static void writeConfiguration(Path path, String name, String mode) throws IOException {
         String xml = """
+                <component name="ProjectRunConfigurationManager">
+                  <configuration default="false" name="%s" type="GradleRunConfiguration" factoryName="Gradle">
+                    <ExternalSystemSettings>
+                      <option name="externalProjectPath" value="$PROJECT_DIR$" />
+                      <option name="externalSystemIdString" value="GRADLE" />
+                      <option name="taskNames">
+                        <list>
+                          <option value=":ybPush" />
+                          <option value="--type=%s" />
+                        </list>
+                      </option>
+                    </ExternalSystemSettings>
+                    <method v="2" />
+                  </configuration>
+                </component>
+                """.formatted(name, mode);
+        try {
+            Files.writeString(path, xml, StandardOpenOption.CREATE_NEW);
+        } catch (FileAlreadyExistsException ignored) {
+            // Migrate the old generated default and preserve local edits.
+            if (Files.readString(path).replace("\r\n", "\n").strip().equals(legacyConfiguration(name, mode).strip())) {
+                replaceFile(path, xml.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+    }
+
+    private static String legacyConfiguration(String name, String mode) {
+        return """
                 <component name="ProjectRunConfigurationManager">
                   <configuration default="false" name="%s" type="JarApplication">
                     <option name="JAR_PATH" value="$PROJECT_DIR$/.gradle/myrelib/yb.jar" />
@@ -69,10 +100,5 @@ public abstract class GenerateYbRunConfigurations extends DefaultTask {
                   </configuration>
                 </component>
                 """.formatted(name, mode);
-        try {
-            Files.writeString(path, xml, StandardOpenOption.CREATE_NEW);
-        } catch (FileAlreadyExistsException ignored) {
-            // Keep local edits on subsequent syncs.
-        }
     }
 }
