@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.robot
 import com.qualcomm.robotcore.eventloop.opmode.OpMode
 import gentoo.myrelib.hardware.HardwareAccess
 import gentoo.myrelib.component.ComponentConfig
+import gentoo.myrelib.recording.MatchRecorder
 import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.robot.FollowerFactory
 import gentoo.myrelib.util.Alliance
@@ -25,6 +26,10 @@ object Robot : BaseRobot() {
     override val LENGTH = 16.0
 
     val claw by component(::Claw)
+
+    override fun configureRecording(recorder: MatchRecorder) {
+        recorder.addState("claw") { claw.state }
+    }
 
     /** Exercises full lifecycle and scheduling without an Android app context. */
     fun startOpModeForTest(

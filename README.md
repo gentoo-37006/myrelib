@@ -251,8 +251,9 @@ also depend on the underlying sensors.
 The KSP processor follows abstract subclasses of myrelib's `Auton` or
 `Teleop`. On each branch it generates `Blue_<Class>` and `Red_<Class>` in the
 first concrete, `open` subclass's package. Give that subclass a single
-`Alliance` constructor parameter. To mark your own opmode base, use `@Auton`
-or `@Teleop` from `gentoo.myrelib.opmode.annotation`.
+`Alliance` constructor parameter. Generated auton wrappers preselect
+`Blue_Default` or `Red_Default` for TeleOp. To mark your own opmode base, use
+`@Auton` or `@Teleop` from `gentoo.myrelib.opmode.annotation`.
 
 ## Initialization and recording
 
@@ -270,36 +271,22 @@ the transition to PLAY. Desktop
 integrations can use the protected `startOpMode` overload with a lightweight FTC opmode stub and `HardwareAccess.empty()`;
 no separate empty/full initialization mode is needed.
 
-Recording is an explicit opmode choice. Call `Robot.startRecording()` in the
-opmode's `initStart` to include INIT, or in `playStart` to begin at PLAY. Register
-robot-specific cached state suppliers by overriding
+`RobotOpMode` starts recording during INIT. It captures a snapshot after
+`initStart`, samples after each INIT and PLAY loop at the configured interval,
+and captures a final snapshot before `playStop`. Override `recordingConfig` on
+the robot with `RecordingConfig(enabled = false)` to disable recording to disk.
+Register robot-specific cached state suppliers by overriding
 `configureRecording(recorder: MatchRecorder)` on the robot. This hook runs once
 per session during INIT. The same cached states feed the live viewer and
 recordings, including the default `pose` and reserved `motionPath`.
-Component ticks refresh live state at the configured sample interval. Call
-`Robot.recordState()` from the opmode hooks you want to capture on disk. Each
-sample uses the current robot session state (`INIT` or `PLAY`). Recording to
-disk starts only on request. A disabled component configuration can record too.
+Samples use the current robot session state (`INIT` or `PLAY`). A disabled
+component configuration can record too. Bare FTC opmodes start disk recording
+with `Robot.startRecording()` and append samples with `Robot.recordState()`.
 
-```kotlin
-override fun initStart() {
-    Robot.startRecording()
-}
-
-override fun initTick() {
-    Robot.recordState()
-}
-
-override fun playTick() {
-    Robot.recordState()
-}
-```
-
-`reset()` always closes a started recording and releases its state suppliers.
-The next opmode must opt in again. Recording hooks run on the opmode thread;
-background writers receive only detached, bounded data. Path geometry events
-are captured while recording, including an active path when recording starts.
-The default recording configuration can be customized on `BaseRobot`.
+`reset()` closes a started recording and releases its state suppliers.
+Recording hooks run on the opmode thread and background writers receive
+detached, bounded data. Path geometry events are captured while recording,
+including an active path when recording starts.
 
 Open `/visualizer/` on the Control Hub to see the live viewer. Its browser
 code requests the same URL with `Accept: application/json` to read current

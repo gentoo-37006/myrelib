@@ -52,13 +52,17 @@ class ComponentRegistry internal constructor(private val afterTick: () -> Unit) 
     }
 
     fun tick() {
+        tickComponents()
+        afterTick()
+    }
+
+    internal fun tickComponents() {
         checkThread()
         for(component in components.values) {
             if(!component.disabled) {
                 component.tick()
             }
         }
-        afterTick()
     }
 
     /**

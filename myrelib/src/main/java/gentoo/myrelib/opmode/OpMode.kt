@@ -10,49 +10,49 @@ abstract class OpMode : FTCOpMode() {
         private set
     private lateinit var hubs: Hubs
 
-    internal open fun initStartPre() {
+    open fun initStartPre() {
     }
 
     open fun initStart() {
     }
 
-    internal open fun initStartPost() {
+    open fun initStartPost() {
     }
 
-    internal open fun initTickPre() {
+    open fun initTickPre() {
     }
 
     open fun initTick() {
     }
 
-    internal open fun initTickPost() {
+    open fun initTickPost() {
     }
 
-    internal open fun playStartPre() {
+    open fun playStartPre() {
     }
 
     open fun playStart() {
     }
 
-    internal open fun playStartPost() {
+    open fun playStartPost() {
     }
 
-    internal open fun playTickPre() {
+    open fun playTickPre() {
     }
 
     open fun playTick() {
     }
 
-    internal open fun playTickPost() {
+    open fun playTickPost() {
     }
 
-    internal open fun playStopPre() {
+    open fun playStopPre() {
     }
 
     open fun playStop() {
     }
 
-    internal open fun playStopPost() {
+    open fun playStopPost() {
     }
 
     /** Framework resource cleanup, attempted even when user hooks fail. */

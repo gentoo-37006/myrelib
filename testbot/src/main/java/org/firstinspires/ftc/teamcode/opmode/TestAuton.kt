@@ -14,15 +14,11 @@ abstract class TestAuton(final override val alliance: Alliance) : RobotOpMode(al
     override fun initStart() {
         sequence = buildSequence()
         Robot.motion.setPose(sequence.startPose)
-        Robot.startRecording()
     }
-
-    override fun initTick() = Robot.recordState()
 
     override fun playStart() = sequence.start()
 
     override fun playTick() {
-        Robot.recordState()
         telemetry.addData("Step", sequence.actionIndex)
     }
 }

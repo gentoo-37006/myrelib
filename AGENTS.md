@@ -114,11 +114,14 @@ must preserve cancellation, reentrant callbacks, and all-child cleanup.
 Initialization has one lifecycle path. Disabling every component is ordinary
 initialization with `ComponentConfig.disableAll()`, not a separate mode.
 During INIT, `configureRecording` registers cached state suppliers for the live
-viewer and optional match recording. Component ticks refresh the live feed at
-the sample interval. Opmodes opt into disk recording with `startRecording()`
-and append samples with `recordState(force = ...)`. A sample sent to both
-destinations reads each supplier once. Phase comes from the active session
-(`INIT`/`PLAY`). Reset closes the writer and clears the suppliers for the run.
+viewer and match recording. `RobotOpMode` starts disk recording during INIT
+when enabled, forces a sample after initialization, samples after INIT and PLAY
+loops, and forces a final sample before the stop hook. Bare FTC opmodes start
+disk recording with `startRecording()` and sample with `recordState(force = ...)`.
+Framework loops and bare FTC component ticks refresh the live feed at the sample
+interval. A sample sent to both destinations reads each supplier once. Phase
+comes from the active session (`INIT`/`PLAY`). Reset closes the writer and clears
+the suppliers for the run.
 State suppliers run on the opmode thread. The live feed and background writer
 receive detached bounded data. `pose` defaults to cached localization and
 `motionPath` is reserved. Path events preserve bounded geometry between samples.
@@ -151,7 +154,8 @@ Keep the built viewer out of the repository.
 
 `@Auton` and `@Teleop` mark base classes. The processor generates blue/red FTC
 wrappers for the first concrete, open subclass on each branch, in that
-subclass's own package. Follow abstract classes between it and the annotated
+subclass's own package. Auton wrappers preselect `Blue_Default` or `Red_Default`
+for TeleOp. Follow abstract classes between it and the annotated
 base. The annotated bases can come from a dependency, including myrelib's
 `opmode.Auton` and `opmode.Teleop`. The processor must not depend on a season
 project. Derive qualified names and alliance constants from class references

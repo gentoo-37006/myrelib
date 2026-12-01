@@ -13,11 +13,20 @@ abstract class RobotOpMode(
 
     override fun initStartPre() {
         attachedSession = robot.startOpMode(this, alliance, robot.config)
+        robot.startRecording()
     }
 
-    override fun initTickPre() = robot.components.tick()
+    final override fun initStartPost() = robot.recordState(force = true)
+    override fun initTickPre() = robot.components.tickComponents()
+    final override fun initTickPost() = robot.recordState()
+
     override fun playStartPre() = robot.start()
-    override fun playTickPre() = robot.components.tick()
+    override fun playTickPre() = robot.components.tickComponents()
+    final override fun playTickPost() = robot.recordState()
+
+    final override fun playStopPre() {
+        if(robot.isInited && robot.session === attachedSession) robot.recordState(force = true)
+    }
 
     override fun cleanup() {
         val curSession = attachedSession ?: return

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode
 
 import android.content.ContextWrapper
+import com.google.gson.JsonParser
 import com.qualcomm.robotcore.eventloop.opmode.AnnotatedOpModeManager
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
 import com.qualcomm.robotcore.eventloop.opmode.OpMode
@@ -12,6 +13,8 @@ import gentoo.myrelib.hardware.HardwareAccess
 import gentoo.myrelib.component.ComponentConfig
 import gentoo.myrelib.input.GamepadTriggers
 import gentoo.myrelib.math.Pose
+import gentoo.myrelib.network.RecordingFiles
+import gentoo.myrelib.opmode.RobotOpMode
 import gentoo.myrelib.opmode.Teleop
 import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.Alliance
@@ -92,6 +95,42 @@ class ConsumerContractTest {
     private fun appContext() = object : ContextWrapper(null) {
         override fun getApplicationContext() = this
         override fun getFilesDir() = files.root
+    }
+
+    @Test
+    fun `framework opmode writes replay snapshots around its lifecycle hooks`() {
+        val opMode = object : RobotOpMode(Alliance.BLUE) {
+            override fun initStart() = Robot.claw.open()
+            override fun initTick() = Robot.claw.close()
+            override fun playTick() = Robot.claw.open()
+            override fun playStop() = Robot.claw.open()
+        }
+        opMode.hardwareMap = FakeHardware(appContext()).map
+
+        opMode.init()
+        Thread.sleep(60) // Let the default 50 ms sample interval elapse.
+        opMode.init_loop()
+        opMode.start()
+        Thread.sleep(60)
+        opMode.loop()
+        Robot.claw.close()
+        opMode.stop()
+
+        val deadline = System.nanoTime() + 5_000_000_000L
+        var recording = ""
+        while(System.nanoTime() < deadline) {
+            recording = RecordingFiles.list().singleOrNull()?.readText().orEmpty()
+            if(recording.endsWith('\n') && recording.contains("\"type\":\"end\"")) break
+            Thread.sleep(10)
+        }
+        assertTrue("The replay writer did not finish", recording.contains("\"type\":\"end\""))
+        val parser = JsonParser()
+        val events = recording.trimEnd().lines().map { parser.parse(it).asJsonObject }
+        val snapshots = events.filter { it["type"].asString == "sample" }.map {
+            it["phase"].asString to it["states"].asJsonObject["claw"].asString
+        }
+        assertEquals(listOf("INIT" to "OPEN", "INIT" to "CLOSED", "PLAY" to "OPEN", "PLAY" to "CLOSED"), snapshots)
+        assertEquals("end", events.last()["type"].asString)
     }
 
     @Test
@@ -314,7 +353,7 @@ class ConsumerContractTest {
                 assertNotNull(wrapper.getDeclaredConstructor())
                 val annotation = requireNotNull(wrapper.getAnnotation(Autonomous::class.java))
                 assertEquals(group, annotation.group)
-                assertEquals(group, annotation.preselectTeleOp)
+                assertEquals("${group}_Default", annotation.preselectTeleOp)
             }
         }
 
