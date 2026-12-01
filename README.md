@@ -29,7 +29,7 @@ Keep the consuming robot application's SDK and Pedro dependencies aligned.
 ## Use a published release
 
 After the first Maven Central release, add these dependencies to your FTC
-module. Apply the KSP plugin if you use the auton wrapper generator.
+module. Apply the KSP plugin to generate the robot registrar and alliance wrappers.
 
 ```groovy
 def myrelibVersion = '0.+'
@@ -144,6 +144,12 @@ and examples.
 ## Component lifetime
 
 The consumer declares components directly on a single `object Robot : BaseRobot()`.
+For a visible top-level robot object declared in the consuming module, myrelib's
+KSP processor generates an FTC `@OpModeRegistrar` in the robot's package. The
+registrar loads the singleton during opmode registration, so `Teleop(alliance)`
+and `Auton(alliance, ...)` can use it without a reference to `Robot` in their
+constructor arguments. Projects without KSP can load the robot from their own
+FTC registrar.
 Component delegates store factories when the singleton loads and construct the
 components in declaration order during the first opmode INIT. Reading a component
 before then throws without constructing it; configuration can safely use property
@@ -227,12 +233,13 @@ are fresh for each run. Scoped device handles work only on the opmode thread
 and expire permanently at detach. Raw hardware-map access for integrations such
 as Pedro is an explicit escape hatch; release those references at detach.
 
-Extend `RobotOpMode(alliance, Robot)` and override `initStart`, `initTick`,
-`playStart`, `playTick`, and `playStop`. It refreshes bulk caches before
-attachment/loops, ticks the scheduler and components once per loop, and always
-attempts cleanup. Extend `Teleop(alliance)` and bind controls in
-`driverBindings(gamepad)` and `operatorBindings(gamepad)` during INIT. Teleop
-polls the per-run bindings before the component tick during PLAY.
+Extend `RobotOpMode(alliance)` and override `initStart`, `initTick`,
+`playStart`, `playTick`, and `playStop`. It uses the registered robot's `config`,
+refreshes bulk caches before attachment and each loop, ticks the scheduler and
+components once per loop, and always attempts cleanup. Extend `Teleop(alliance)`
+and bind controls in `driverBindings(gamepad)` and `operatorBindings(gamepad)`
+during INIT. Teleop polls the per-run bindings before the component tick during
+PLAY.
 Leave scheduling and component ticks to the framework. Bare FTC opmodes must
 call `Robot.startOpMode(this, alliance = ...)`, `Robot.start()`, and
 `Robot.reset()` themselves and manage inputs and bulk caching. Persistence ends
@@ -247,9 +254,10 @@ or `@Teleop` from `gentoo.myrelib.opmode.annotation`.
 
 ## Initialization and recording
 
-There is one initialization path. To run with every component disabled, pass
-`ComponentConfig.disableAll()` as `config` to `Robot.startOpMode(this, ...)` or
-`RobotOpMode(robot = Robot, ...)`. It still creates a normal session.
+There is one initialization path. To disable every component in framework
+opmodes, set `override val config = ComponentConfig.disableAll()` on the season
+robot. A bare FTC opmode can pass `config = ComponentConfig.disableAll()` to
+`Robot.startOpMode(this, ...)` for its session.
 The robot uses the current FTC opmode's hardware map. The viewer and recordings
 use the opmode's class simple name. `startOpMode(...)` attaches the robot during each
 opmode's INIT; its first call invokes the internal, one-time `init()` to construct

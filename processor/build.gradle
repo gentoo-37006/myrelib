@@ -54,6 +54,6 @@ mavenPublishing {
     coordinates(project.group.toString(), 'myrelib-processor', project.version.toString())
     pom {
         name = 'myrelib KSP processor'
-        description = 'Generates alliance-specific FTC autonomous and teleop wrappers from myrelib declarations.'
+        description = 'Generates FTC robot registration and alliance-specific autonomous and teleop wrappers.'
     }
 }

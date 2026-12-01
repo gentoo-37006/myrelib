@@ -1,8 +1,10 @@
 package org.firstinspires.ftc.teamcode
 
 import android.content.ContextWrapper
+import com.qualcomm.robotcore.eventloop.opmode.AnnotatedOpModeManager
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
 import com.qualcomm.robotcore.eventloop.opmode.OpMode
+import com.qualcomm.robotcore.eventloop.opmode.OpModeRegistrar
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.Gamepad
 import com.qualcomm.robotcore.hardware.HardwareMap
@@ -11,6 +13,7 @@ import gentoo.myrelib.component.ComponentConfig
 import gentoo.myrelib.input.GamepadTriggers
 import gentoo.myrelib.math.Pose
 import gentoo.myrelib.opmode.Teleop
+import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.Alliance
 import org.firstinspires.ftc.teamcode.action.ClawActions
 import org.firstinspires.ftc.teamcode.component.Claw
@@ -25,15 +28,43 @@ import org.firstinspires.ftc.teamcode.opmode.routines.Red_SmokeAuton
 import org.firstinspires.ftc.teamcode.opmode.routines.SmokeAuton
 import org.firstinspires.ftc.teamcode.opmode.routines.smokeSequence
 import org.firstinspires.ftc.teamcode.robot.Robot
+import org.firstinspires.ftc.teamcode.robot.RobotOpModeRegistrar
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.lang.reflect.Proxy
 
 /** Uses only the public library API, compiled from a separate consuming module. */
 class ConsumerContractTest {
+    companion object {
+        @BeforeClass
+        @JvmStatic
+        fun registerRobotBeforeConstructingOpModes() {
+            assertThrows(IllegalStateException::class.java) { BaseRobot.INSTANCE }
+
+            val managerType = AnnotatedOpModeManager::class.java
+            val manager = Proxy.newProxyInstance(managerType.classLoader, arrayOf(managerType)) { _, method, _ ->
+                error("Robot registration shouldn't call ${method.name}")
+            }
+            val registrar = RobotOpModeRegistrar::class.java.getMethod("initializeRobot", managerType)
+            assertTrue(registrar.isAnnotationPresent(OpModeRegistrar::class.java))
+            registrar.invoke(null, manager)
+
+            val registered = BaseRobot.INSTANCE
+            Blue_TestTeleOp()
+            Blue_FrameworkSmokeAuton()
+            registrar.invoke(null, manager)
+            assertSame(registered, BaseRobot.INSTANCE)
+            assertSame(Robot, registered)
+            assertFalse(Robot.isInited)
+            assertThrows(IllegalStateException::class.java) { Robot.claw }
+        }
+    }
+
     @get:Rule val files = TemporaryFolder()
 
     private fun initializeRobot(

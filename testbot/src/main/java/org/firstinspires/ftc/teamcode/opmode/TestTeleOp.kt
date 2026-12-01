@@ -7,8 +7,7 @@ import gentoo.myrelib.util.Alliance
 import org.firstinspires.ftc.teamcode.action.ClawActions
 import org.firstinspires.ftc.teamcode.robot.Robot
 
-// Initialize the sandbox robot before Teleop looks up the singleton.
-abstract class BasicTeleop(alliance: Alliance) : Teleop(Robot.run { alliance })
+abstract class BasicTeleop(alliance: Alliance) : Teleop(alliance)
 
 open class TestTeleOp(alliance: Alliance) : BasicTeleop(alliance) {
     override val startPose = Alliance.BLUE to Pose(0.0, 0.0)

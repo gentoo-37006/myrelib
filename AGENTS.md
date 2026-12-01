@@ -50,7 +50,10 @@ register factories at declaration and construct them in declaration order only
 during the first opmode INIT. Early property reads fail without constructing a
 component; property references used for configuration do not read components.
 Successfully created components are retained if a later factory fails, and only
-unfinished factories are retried. Use no-argument `Component()` /
+unfinished factories are retried. The KSP processor generates an FTC
+`@OpModeRegistrar` beside the visible top-level season robot object in the
+consuming module. This loads the singleton when opmodes are registered. Opmode
+constructors can pass `alliance` directly. Use no-argument `Component()` /
 `StatefulComponent()` constructors. Ordinary fields and FSM state survive normal
 opmode transitions without persistence annotations. A fresh `RobotSession` owns
 each run's FTC opmode reference and alliance. `session.opMode`

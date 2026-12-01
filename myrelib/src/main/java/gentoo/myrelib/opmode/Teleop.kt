@@ -18,7 +18,7 @@ abstract class Teleop(
 
     protected abstract val startPose: Pair<Alliance, Pose>
 
-    final override fun initStartPre() {
+    override fun initStartPre() {
         super.initStartPre()
         inputs = FtcInputBindings(gamepad1, gamepad2)
         driverBindings(inputs.driver)
@@ -32,12 +32,12 @@ abstract class Teleop(
 
     protected abstract fun operatorBindings(gamepad: GamepadTriggers)
 
-    final override fun playTickPre() {
+    override fun playTickPre() {
         inputs.poll()
         super.playTickPre()
     }
 
-    final override fun cleanup() {
+    override fun cleanup() {
         cleanupAll({ if(::inputs.isInitialized) inputs.clear() }, { super.cleanup() })
     }
 }

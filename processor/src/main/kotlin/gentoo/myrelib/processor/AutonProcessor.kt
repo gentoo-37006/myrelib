@@ -28,6 +28,7 @@ private class AllianceOpModeProcessor(
     private val logger: KSPLogger
 ) : SymbolProcessor {
     private val generatedClasses = mutableMapOf<String, String>()
+    private val generatedRobotRegistrars = mutableSetOf<String>()
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         val declarations = resolver.getAllFiles()
@@ -40,6 +41,11 @@ private class AllianceOpModeProcessor(
             .filter(KSAnnotated::validate)
             .forEach { declaration ->
                 declaration.allianceBaseKind()?.let { generateWrappers(declaration, it) }
+                if(declaration.classKind == ClassKind.OBJECT && Modifier.PRIVATE !in declaration.modifiers) {
+                    val isRobot = generateSequence(declaration.superclass()) { it.superclass() }
+                        .any { it.qualifiedName?.asString() == BASE_ROBOT_CLASS }
+                    if(isRobot) generateRobotRegistrar(declaration)
+                }
             }
 
         return deferred
@@ -74,6 +80,36 @@ private class AllianceOpModeProcessor(
 
     private fun KSClassDeclaration.isAbstractClass(): Boolean =
         Modifier.ABSTRACT in modifiers || Modifier.SEALED in modifiers
+
+    private fun generateRobotRegistrar(robot: KSClassDeclaration) {
+        val qualifiedName = robot.qualifiedName?.asString() ?: return
+        val containingFile = robot.containingFile ?: return
+        if(!generatedRobotRegistrars.add(qualifiedName)) return
+
+        val packageName = robot.packageName.asString()
+        val registrarName = "${robot.simpleName.asString()}OpModeRegistrar"
+        codeGenerator.createNewFile(
+            dependencies = Dependencies(aggregating = false, containingFile),
+            packageName = packageName,
+            fileName = registrarName
+        ).bufferedWriter().use { writer ->
+            if(packageName.isNotEmpty()) {
+                writer.appendLine("package $packageName")
+                writer.appendLine()
+            }
+            writer.appendLine("""
+                object $registrarName {
+                    @JvmStatic
+                    @$FTC_REGISTRAR_ANNOTATION
+                    @Suppress("UNUSED_PARAMETER", "UNUSED_EXPRESSION")
+                    fun initializeRobot(manager: $FTC_ANNOTATED_OPMODE_MANAGER) {
+                        // Accessing the Kotlin object runs its singleton initializer.
+                        $qualifiedName
+                    }
+                }
+            """.trimIndent())
+        }
+    }
 
     private fun generateWrappers(declaration: KSClassDeclaration, kind: OpModeKind) {
         val opModeClasses = "Alliance ${kind.label} classes"

@@ -13,23 +13,17 @@ abstract class Auton(
 ) : RobotOpMode(alliance) {
     private lateinit var autonSequence: AutonSequence
 
-    final override fun initStart() {
+    override fun initStart() {
         PoseRepository.beginAutonTracking(alliance)
         autonSequence = defineAuton(AutonSequence.Factory(alliance)).build()
         BaseRobot.INSTANCE.motion.setPose(autonSequence.startPose)
     }
 
-    final override fun initTick() {
-    }
-
-    final override fun playStart() {
+    override fun playStart() {
         autonSequence.start()
     }
 
-    final override fun playTick() {
-    }
-
-    final override fun playStop() {
+    override fun playStop() {
         PoseRepository.completeAutonTracking(BaseRobot.INSTANCE.strictPose)
     }
 }
