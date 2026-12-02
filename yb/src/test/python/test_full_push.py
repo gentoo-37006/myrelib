@@ -5,6 +5,7 @@ import json
 import subprocess
 import time
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import DEFAULT, Mock, patch
 
@@ -16,6 +17,20 @@ SPEC.loader.exec_module(yb)
 
 
 class FullPushTest(unittest.TestCase):
+    def test_build_output_requires_verbose_but_push_progress_is_always_shown(self):
+        for verbose in (False, True):
+            with self.subTest(verbose=verbose):
+                process = Mock(stdout=io.StringIO("> Task :TeamCode:compileDebugKotlin\n"))
+                process.wait.return_value = 0
+                with redirect_stdout(io.StringIO()) as console, patch.multiple(
+                    yb, VERBOSE=verbose, gradlew_path=Mock(return_value="./gradlew"),
+                    gradle_environment=Mock(return_value={}),
+                ), patch.object(yb.subprocess, "Popen", return_value=process):
+                    yb.prepare_gradle_push("full")
+
+                self.assertIn("Preparing full build", console.getvalue())
+                self.assertEqual(verbose, ":TeamCode:compileDebugKotlin" in console.getvalue())
+
     def test_full_push_uses_http_without_adb(self):
         with self.push_environment() as calls:
             calls["http_push_full"].return_value = None

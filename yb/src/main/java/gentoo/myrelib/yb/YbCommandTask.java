@@ -57,7 +57,7 @@ public abstract class YbCommandTask extends DefaultTask {
         @Option(option = "type", description = "Push type. Sloth is the default.")
         public void setType(Type type) { this.type = type; }
 
-        @Option(option = "verbose", description = "Show detailed command and network output.")
+        @Option(option = "verbose", description = "Show nested Gradle build output and detailed command and network output.")
         public void setVerbose(boolean verbose) { this.verbose = verbose; }
 
         @Option(option = "adb", description = "Use ADB for the push instead of trying HTTP.")

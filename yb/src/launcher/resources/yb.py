@@ -150,9 +150,8 @@ def format_command(cmd):
         visible[4] = "********"
     return " ".join(visible)
 
-def run_cmd_live(cmd, env=None):
-    # Run a command with live streaming output, collecting it as we go so a
-    # failure can be matched against KNOWN_FAILURES afterwards.
+def run_gradle_command(cmd, env):
+    # Collect both streams for failure diagnostics and echo them in verbose mode.
     if VERBOSE:
         print(f"> {format_command(cmd)}")
     process = subprocess.Popen(
@@ -165,7 +164,8 @@ def run_cmd_live(cmd, env=None):
     collected = []
     # pyre-ignore[16]: process.stdout is guaranteed to not be None here because stdout=subprocess.PIPE
     for line in iter(process.stdout.readline, ''):
-        print(line, end='')
+        if VERBOSE:
+            print(line, end='')
         collected.append(line)
     # pyre-ignore[16]: process.stdout is guaranteed to not be None here
     process.stdout.close()
@@ -991,10 +991,12 @@ def run_gradle_task(task, offline=False, rerun=False):
     if rerun:
         command.append("--rerun-tasks")
     command.append(task)
-    code, output = run_cmd_live(command, env=gradle_environment())
+    code, output = run_gradle_command(command, env=gradle_environment())
     if code != 0:
         if not explain_failure(output):
             print(f"Gradle task {task} failed with code {code}.")
+            if not VERBOSE:
+                print("Run ybPush with --verbose to see Gradle's output.")
         sys.exit(code)
 
 
@@ -1380,7 +1382,7 @@ def main():
     push_parser.add_argument("type", nargs="?", choices=["sloth", "full"], default="sloth",
                              help="'sloth' hot-loads code (default), 'full' installs the complete app")
     push_parser.add_argument("-v", "--verbose", action="store_true",
-                             help="Enable verbose output for debugging network and command issues")
+                             help="Show Gradle build output and detailed command and network diagnostics")
     push_parser.add_argument("--adb", action="store_true",
                              help="Use ADB for the push instead of trying HTTP")
     push_parser.add_argument("--usb", action="store_true",

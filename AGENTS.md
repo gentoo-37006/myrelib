@@ -142,8 +142,9 @@ ADB fallback is allowed before an HTTP upload starts. Cancel updater prompts
 and use in-place ADB installs so Full Push never uninstalls the app.
 The YB plugin exposes `ybPush`, `ybLog`, and `ybConfig` with Gradle task
 options. The IDE run configurations use `ybPush` with the selected push type.
-YB streams its output through Gradle. Builds started by `ybPush` use a separate
-Gradle project cache.
+YB streams its own messages through Gradle. `ybPush --verbose` also streams
+nested Gradle build output. Builds started by `ybPush` use a separate Gradle
+project cache.
 The viewer source is in the `visualizer` repository under `src/tracker`.
 The manual visualizer workflow publishes numbered ZIP releases to Maven Central
 as `io.github.gentoo-37006:visualizer`. Online Gradle builds check for the latest
