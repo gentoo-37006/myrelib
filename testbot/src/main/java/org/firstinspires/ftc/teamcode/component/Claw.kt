@@ -13,7 +13,9 @@ class Claw : StatefulComponent<Claw.State>() {
         servo = hardware.get(HARDWARE_NAME)
     }
 
-    override val fsm = FSM(State.CLOSED)
+    override val fsm = FSM(State.CLOSED) {
+        transition[from(State.CLOSED) to State.OPEN]
+    }
 
     fun open() = changeState { from(State.CLOSED) to State.OPEN }
 

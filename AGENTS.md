@@ -96,9 +96,12 @@ There is no background hardware polling between opmodes; movement while idle is
 observed when attachment refreshes sensors. Persistence lasts for this robot
 singleton, not across an app restart, power loss, or code reload.
 
-`StatefulComponent` owns a protected enum FSM; keep transitions behind component
-methods. Its declarative `changeState` selects the first matching rule based on
-the entry state and commits after the block. Disabled components skip the block.
+`StatefulComponent` owns a protected enum FSM. Keep transitions behind component
+methods. FSM callback registration and `changeState` share the
+`from(...) to ...` transition builder. FSM callback keys are `Transition`
+values. Callbacks register for each source.
+`changeState` selects the first rule matching the entry state and commits after
+the block. Disabled components skip the block.
 
 myrelib poses use centered field inches, +x right, +y up, clockwise degrees, and
 heading zero along +y. Pedro uses corner-origin inches and counterclockwise

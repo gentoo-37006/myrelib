@@ -17,15 +17,26 @@ abstract class StatefulComponent<State : Enum<State>> : Component {
     constructor(hardware: HardwareAccess, disabled: Boolean) : super(hardware, disabled)
 
     /** Applies the first rule matching the current state, after the rules are built. */
-    protected fun changeState(config: StateChangeRules<State>.() -> Unit) {
+    protected fun changeState(matcher: Matcher<State>.() -> Unit) {
         if(disabled) return
 
-        val rules = StateChangeRules(state).apply(config)
-        rules.destination?.let { state = it }
+        val rules = Matcher(state).apply(matcher)
+        rules.selected?.let { state = it.destination }
     }
 
     override fun tick() {
         if(disabled) return
         fsm.tick()
+    }
+
+    /** Rules evaluated against the state captured when a changeState block begins. */
+    class Matcher<State : Enum<State>> internal constructor(private val current: State) :
+        Transition.Builder<State>() {
+        internal var selected: Transition<State>? = null
+            private set
+
+        override fun onDefined(transition: Transition<State>) {
+            if(selected == null && transition.matches(current)) selected = transition
+        }
     }
 }

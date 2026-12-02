@@ -1,6 +1,7 @@
 package gentoo.myrelib.component
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -8,11 +9,29 @@ class FSMTest {
     private enum class State { IDLE, RUNNING, DONE }
 
     @Test
+    fun `the FSM from syntax creates a shared many-to-one transition`() {
+        val observed = mutableListOf<State>()
+        val fsm = FSM(State.IDLE) {
+            val start: Transition<State> = from(State.IDLE, State.DONE) to State.RUNNING
+            val callback: () -> Unit = { observed.add(state) }
+            transition[start] = callback
+            assertSame(callback, transition[start])
+            assertSame(callback, transition[from(State.DONE) to State.RUNNING])
+        }
+
+        fsm.state = State.RUNNING
+        fsm.state = State.DONE
+        fsm.state = State.RUNNING
+
+        assertEquals(listOf(State.IDLE, State.DONE), observed)
+    }
+
+    @Test
     fun `transition callbacks see the old state and same state assignments do nothing`() {
         val observed = mutableListOf<State>()
         val fsm = FSM(State.IDLE) {
-            transition[State.IDLE to State.RUNNING] = { observed.add(state) }
-            transition[State.RUNNING to State.RUNNING] = { error("Same state callback") }
+            transition[from(State.IDLE) to State.RUNNING] = { observed.add(state) }
+            transition[from(State.RUNNING) to State.RUNNING] = { error("Same state callback") }
         }
 
         fsm.state = State.RUNNING
@@ -46,7 +65,7 @@ class FSMTest {
     @Test
     fun `a failed callback keeps the old state and allows a later transition`() {
         val fsm = FSM(State.IDLE) {
-            transition[State.IDLE to State.RUNNING] = { error("Failed") }
+            transition[from(State.IDLE) to State.RUNNING] = { error("Failed") }
         }
 
         assertThrows(IllegalStateException::class.java) { fsm.state = State.RUNNING }
@@ -59,7 +78,7 @@ class FSMTest {
     @Test
     fun `recursive transitions fail instead of silently overwriting a nested state`() {
         val fsm = FSM(State.IDLE) {
-            transition[State.IDLE to State.RUNNING] = { state = State.DONE }
+            transition[from(State.IDLE) to State.RUNNING] = { state = State.DONE }
         }
 
         assertThrows(IllegalStateException::class.java) { fsm.state = State.RUNNING }

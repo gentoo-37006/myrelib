@@ -235,6 +235,25 @@ are fresh for each run. Scoped device handles work only on the opmode thread
 and expire permanently at detach. Raw hardware-map access for integrations such
 as Pedro is an explicit escape hatch; release those references at detach.
 
+The FSM callback map and the component's `changeState` block both use
+`from(...) to ...` for transitions with one or more sources.
+
+```kotlin
+override val fsm = FSM(State.READY) {
+    transition[from(State.READY, State.PAUSED) to State.RUNNING] = { onStartTransition() }
+}
+
+fun advance() = changeState {
+    from(State.READY, State.PAUSED) to State.RUNNING
+    from(State.RUNNING) to State.DONE
+}
+```
+
+Inside the FSM builder, `transition[from(...) to ...]` registers the callback
+for every source in the transition. Inside `changeState { from(...) to ... }`,
+the first matching rule applies after the block. `changeState` skips disabled
+components.
+
 Extend `RobotOpMode(alliance)` and override `initStart`, `initTick`,
 `playStart`, `playTick`, and `playStop`. It uses the registered robot's `config`,
 refreshes bulk caches before attachment and each loop, ticks the scheduler and

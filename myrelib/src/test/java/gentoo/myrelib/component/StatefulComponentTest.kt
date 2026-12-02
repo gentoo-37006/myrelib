@@ -15,21 +15,21 @@ class StatefulComponentTest {
         init {
             for(source in State.entries) {
                 for(destination in State.entries) {
-                    fsm.transition[source to destination] = {
+                    fsm.transition[fsm.from(source) to destination] = {
                         transitions.add(source to destination)
                     }
                 }
             }
         }
 
-        fun change(config: StateChangeRules<State>.() -> Unit) = changeState(config)
+        fun change(config: Matcher<State>.() -> Unit) = changeState(config)
 
         fun start() = changeState {
             from(State.READY, State.PAUSED) to State.RUNNING
         }
 
         fun onTransition(callback: () -> Unit) {
-            fsm.transition[State.READY to State.RUNNING] = callback
+            fsm.transition[fsm.from(State.READY) to State.RUNNING] = callback
         }
     }
 
@@ -37,7 +37,10 @@ class StatefulComponentTest {
     fun `grouped sources reach one destination through the FSM callback`() {
         for(source in listOf(State.READY, State.PAUSED)) {
             val component = TestComponent(source)
-            component.start()
+            component.change {
+                val rule: Transition<State> = from(State.READY, State.PAUSED) to State.RUNNING
+                assertEquals(listOf(State.READY, State.PAUSED), rule.sources)
+            }
             assertEquals(State.RUNNING, component.state)
             assertEquals(listOf(source to State.RUNNING), component.transitions)
         }
