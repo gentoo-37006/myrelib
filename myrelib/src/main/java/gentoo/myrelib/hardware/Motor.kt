@@ -3,7 +3,6 @@ package gentoo.myrelib.hardware
 import com.qualcomm.robotcore.hardware.DcMotor
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction
-import gentoo.myrelib.hardware.HardwareAccess
 import kotlin.math.abs
 
 class Motor(hardware: HardwareAccess, name: String) {
@@ -15,6 +14,7 @@ class Motor(hardware: HardwareAccess, name: String) {
     }
 
     private val motor: DcMotorEx? = hardware.get(name)
+
     /** null until this wrapper has commanded the device in its current direction */
     private var lastPower: Double? = null
     private val powerThreshold: Double = HardwareDefaults.POWER_WRITE_THRESHOLD
@@ -31,6 +31,8 @@ class Motor(hardware: HardwareAccess, name: String) {
         }
 
     val position: Int get() = motor?.currentPosition ?: 0
+
+    val velocity: Double get() = motor?.velocity ?: 0.0
 
     var direction: Direction
         get() = motor?.direction ?: Direction.FORWARD
