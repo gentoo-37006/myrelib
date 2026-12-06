@@ -2,18 +2,12 @@ package gentoo.myrelib.hardware
 
 import com.qualcomm.robotcore.hardware.Servo.Direction
 import com.qualcomm.robotcore.hardware.Servo as SdkServo
-import gentoo.myrelib.hardware.HardwareAccess
 import kotlin.math.abs
 
-class Servo(hardware: HardwareAccess, name: String) {
-    constructor(hardware: HardwareAccess, name: String, config: Servo.() -> Unit) : this(
-        hardware,
-        name
-    ) {
-        config()
-    }
+class Servo(private val hardware: HardwareAccess, name: String, config: Servo.() -> Unit) {
+    constructor(hardware: HardwareAccess, name: String) : this(hardware, name, {})
 
-    private val servo: SdkServo? = hardware.get(name)
+    private var servo: SdkServo? = null
 
     /** null until the servo has been commanded in its current direction */
     private var lastPosition: Double? = null
@@ -22,7 +16,7 @@ class Servo(hardware: HardwareAccess, name: String) {
     var position: Double
         get() = lastPosition ?: 0.0
         set(position) {
-            if(position.isNaN()) return
+            if(position.isNaN() || (servo == null && hardware.managed)) return
             val last = lastPosition
             if(last == null || abs(position - last) > positionThreshold) {
                 servo?.position = position
@@ -38,4 +32,14 @@ class Servo(hardware: HardwareAccess, name: String) {
                 lastPosition = null
             }
         }
+
+    init {
+        hardware.bindDevice(SdkServo::class.java, name, attach = { device ->
+            servo = device
+            config()
+        }, detach = {
+            servo = null
+            lastPosition = null
+        })
+    }
 }

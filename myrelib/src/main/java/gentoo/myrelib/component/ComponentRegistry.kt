@@ -64,14 +64,4 @@ class ComponentRegistry internal constructor(private val afterTick: () -> Unit) 
             }
         }
     }
-
-    /**
-     * Ends a component attachment, revoking hardware even when cleanup fails.
-     * A standalone registry instead invokes the legacy release hooks directly.
-     * Every cleanup is attempted, preserving later failures as suppressed.
-     */
-    fun release() {
-        if(sealed) detach()
-        else cleanupAll(*components.values.map { component -> { component.release() } }.toTypedArray())
-    }
 }

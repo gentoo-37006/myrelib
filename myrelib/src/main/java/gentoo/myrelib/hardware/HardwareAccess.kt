@@ -7,14 +7,17 @@ import java.lang.reflect.Proxy
 /** A device source, or a revocable, opmode-thread component lease on that source. */
 class HardwareAccess private constructor(
     private val hardwareMap: HardwareMap? = null,
-    private val managed: Boolean = false,
+    internal val managed: Boolean = false,
 ) {
     private var source: HardwareAccess? = null
     private var owner: Thread? = null
     private var generation = 0L
     private class Lease(var device: Any?)
+    private class Binding(val attach: () -> Unit, val detach: () -> Unit)
     private val devices = mutableMapOf<Pair<Class<*>, String>, Any>()
     private val leases = mutableListOf<Lease>()
+    private val declaredBindings = mutableListOf<Binding>()
+    private val sessionBindings = mutableListOf<Binding>()
 
     val isAvailable: Boolean get() = if(managed) source?.isAvailable == true else hardwareMap != null
 
@@ -58,6 +61,25 @@ class HardwareAccess private constructor(
 
     inline fun <reified T> get(name: String): T? = get(T::class.java, name)
 
+    internal fun <T> bindDevice(deviceType: Class<T>, name: String, attach: (T?) -> Unit, detach: () -> Unit) {
+        checkThread()
+        val binding = Binding({ attach(get(deviceType, name)) }, detach)
+        when {
+            !managed -> binding.attach()
+            owner == null -> declaredBindings.add(binding)
+            source != null -> {
+                // A wrapper created by an attachment hook belongs to this session.
+                sessionBindings.add(binding)
+                binding.attach()
+            }
+        }
+    }
+
+    internal fun bindDeclaredDevices() {
+        checkThread()
+        if(source != null) declaredBindings.forEach { it.attach() }
+    }
+
     private fun checkThread() {
         check(!managed || owner == null || owner === Thread.currentThread()) {
             "Component hardware may only be used on the opmode thread"
@@ -78,6 +100,9 @@ class HardwareAccess private constructor(
         leases.forEach { it.device = null }
         leases.clear()
         devices.clear()
+        declaredBindings.forEach { it.detach() }
+        sessionBindings.forEach { it.detach() }
+        sessionBindings.clear()
     }
 
     internal fun forComponent(disabled: Boolean): HardwareAccess = if(disabled) empty() else this

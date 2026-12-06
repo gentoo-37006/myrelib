@@ -70,16 +70,19 @@ Reset drops the robot's session reference without discarding its components.
 Do not retain sessions or opmodes in persistent component fields or app-lifetime
 bridges; use the current session when opmode data is needed.
 
-Components resolve devices only through protected component-scoped
-`HardwareAccess` in `onAttach`, which configures hardware and refreshes current
-measurements at every enabled INIT without implicitly zeroing encoders.
+Components resolve devices through protected component-scoped `HardwareAccess`.
+Declare built-in `Motor`, `Servo`, and `CrServo` wrappers as persistent fields.
+They bind SDK handles and run their configuration blocks before `onAttach` at
+every enabled INIT. `onAttach` configures hardware and refreshes current
+measurements without implicitly zeroing encoders.
 `onInitialize` runs once after the first successful enabled attachment, allowing
 physical setup to wait for the first opmode; disabled sessions defer it.
 `onStart` runs at PLAY. `onDetach` releases per-run handles/tasks while retaining
-calibration and logical state. Recreate hardware wrappers during attachment;
-managed lookups use SDK interfaces, and direct handles expire at detach and only
-work on the attachment thread. Low-level raw HardwareMap integrations must drop
-all references at detach. Disabled components never query hardware and must
+calibration and logical state. The scope clears built-in wrappers' handles and
+command caches after `onDetach`. Managed lookups use SDK interfaces, and direct
+handles expire at detach and only work on the attachment thread. Low-level raw
+HardwareMap integrations must drop all references at detach. Disabled
+components never query hardware and must
 remain safe to call. Reset cancels running/queued actions and detaches all
 attached components, including disabled ones. Attempt every cleanup and preserve
 later failures as suppressed. Partial attachment failure rolls back acquired

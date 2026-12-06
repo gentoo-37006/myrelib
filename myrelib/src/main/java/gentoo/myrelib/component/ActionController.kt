@@ -23,7 +23,6 @@ class ActionController : Component {
         finally { sessionGeneration++ }
     }
 
-    override fun release() = removeAll()
     private data class ManagedAction(
         val type: ActionType,
         val instance: ActionInstance,

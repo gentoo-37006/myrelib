@@ -5,15 +5,106 @@ import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.HardwareDevice
 import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.ServoControllerEx
+import com.qualcomm.robotcore.hardware.ServoImplEx
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.ServoConfigurationType
-import gentoo.myrelib.hardware.HardwareAccess
+import gentoo.myrelib.component.Component
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Checks actual device writes, rather than only the wrappers' cached values. */
 class InitialPowerCommandTest {
+    @Test
+    fun `component wrappers bind each session and reset their command caches`() {
+        var configurations = 0
+        val component = object : Component() {
+            val motor = Motor(hardware, "motor") { configurations++ }
+            val servo = Servo(hardware, "servo")
+            val roller = CrServo(hardware, "roller")
+            override fun tick() {
+                motor.power = 0.005
+                servo.position = 0.005
+                roller.power = 0.005
+            }
+            override fun onDetach() {
+                motor.power = 0.0
+                roller.power = 0.0
+            }
+        }
+
+        repeat(2) { session ->
+            val motor = RecordingMotor()
+            val servo = RecordingServo()
+            val roller = RecordingServo()
+            var lookups = 0
+            val devices = mapOf("motor" to motor.device, "servo" to servo.positional, "roller" to roller.device)
+            val source = HardwareAccess.from(object : HardwareMap(null, null) {
+                override fun <T : Any?> get(classOrInterface: Class<out T>, deviceName: String): T {
+                    lookups++
+                    return requireNotNull(classOrInterface.cast(devices.getValue(deviceName)))
+                }
+            })
+
+            component.tick()
+            component.attach(source, disabled = true)
+            component.tick()
+            component.detach()
+            assertEquals(0, lookups)
+            assertEquals(session, configurations)
+
+            component.attach(source, disabled = false)
+            assertEquals(3, lookups)
+            assertEquals(session + 1, configurations)
+            assertTrue(motor.writes.isEmpty())
+            assertTrue(servo.positions.isEmpty())
+            assertTrue(roller.positions.isEmpty())
+            repeat(2) { component.tick() }
+            component.detach()
+            component.tick()
+
+            assertEquals(listOf(0.005, 0.0), motor.writes)
+            assertEquals(listOf(0.005), servo.positions)
+            assertEquals(2, roller.positions.size)
+            assertEquals(0.5025, roller.positions.first(), 1e-9)
+            assertEquals(0.5, roller.positions.last(), 1e-9)
+            assertEquals(0.0, component.motor.power, 0.0)
+            assertEquals(0.0, component.servo.position, 0.0)
+            assertEquals(0.0, component.roller.power, 0.0)
+        }
+    }
+
+    @Test
+    fun `failed wrapper configuration can be cleaned up and retried`() {
+        val first = RecordingMotor()
+        val second = RecordingMotor()
+        val failure = IllegalStateException("configuration failed")
+        var attempts = 0
+        val component = object : Component() {
+            private val motor = Motor(hardware, "device") {
+                power = 0.005
+                if(++attempts == 1) throw failure
+            }
+            override fun tick() { motor.power = 0.5 }
+            override fun onDetach() { motor.power = 0.0 }
+        }
+
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            component.attach(deviceScope(first.device), disabled = false)
+        }
+        assertSame(failure, thrown)
+        component.detach()
+        component.tick()
+        assertEquals(listOf(0.005, 0.0), first.writes)
+
+        component.attach(deviceScope(second.device), disabled = false)
+        component.detach()
+        assertEquals(listOf(0.005, 0.0), second.writes)
+        assertEquals(2, attempts)
+    }
+
     @Test
     fun `first motor stop reaches hardware with unknown prior power`() {
         val hardware = RecordingMotor()
@@ -136,4 +227,5 @@ private class RecordingServo {
         }
     } as ServoControllerEx
     val device = CRServoImplEx(controller, 0, ServoConfigurationType())
+    val positional = ServoImplEx(controller, 1, ServoConfigurationType())
 }

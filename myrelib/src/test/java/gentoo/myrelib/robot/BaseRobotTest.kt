@@ -173,12 +173,12 @@ class BaseRobotTest {
         assertSame(failure, assertThrows(IllegalStateException::class.java) {
             registry.attach(HardwareAccess.empty(), ComponentConfig.enableAll().instance())
         })
-        registry.release()
+        registry.detach()
         repeat(2) {
             registry.attach(HardwareAccess.empty(), ComponentConfig.enableAll().instance())
-            registry.release()
+            registry.detach()
         }
-        registry.release()
+        registry.detach()
         assertEquals(2, attempts)
         assertEquals(3, detaches)
         assertTrue(component.disabled)

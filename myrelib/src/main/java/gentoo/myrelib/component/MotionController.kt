@@ -237,7 +237,7 @@ open class MotionController : Component {
         PoseRepository.record(pose)
     }
 
-    override fun release() {
+    override fun onDetach() {
         val previous = follower
         try {
             cleanupAll(

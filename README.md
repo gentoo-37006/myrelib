@@ -165,20 +165,21 @@ than retaining an opmode in persistent component fields. Reset releases the
 robot's session reference; the next initialization supplies the new opmode.
 Device access still belongs in the component attachment hooks.
 
-Declare components with no-argument factories, then acquire devices during
-attachment:
+Declare components with no-argument factories. Built-in `Motor`, `Servo`, and
+`CrServo` wrappers can be non-null fields. Each enabled INIT binds them to the
+current hardware map and runs their optional configuration blocks before the
+component's `onAttach`.
 
 ```kotlin
 class Turret : Component() {
-    private var motor: DcMotorEx? = null
+    private val motor = Motor(hardware, "turret")
     private var zeroOffset = 0
     var angleTicks = 0
         private set
 
     override fun onAttach() {
-        motor = hardware.get("turret")
         // Reapply configuration here, without resetting the encoder reference.
-        angleTicks = (motor?.currentPosition ?: 0) - zeroOffset
+        angleTicks = motor.position - zeroOffset
     }
 
     override fun onInitialize() {
@@ -188,12 +189,11 @@ class Turret : Component() {
 
     override fun tick() {
         if(disabled) return
-        angleTicks = (motor?.currentPosition ?: 0) - zeroOffset
+        angleTicks = motor.position - zeroOffset
     }
 
     override fun onDetach() {
-        try { motor?.power = 0.0 }
-        finally { motor = null }
+        motor.power = 0.0
     }
 }
 
@@ -229,11 +229,12 @@ state; an action's own cancellation hook can still deliberately change that
 state. Retaining a target does not resubmit an old action. Failed INIT or user
 lifecycle hooks also trigger cleanup, with later failures suppressed.
 
-Acquire SDK interface types such as `DcMotorEx`, SDK `Servo`, or `CRServo` through
-the protected hardware scope. Recreate wrappers in `onAttach` so command caches
-are fresh for each run. Scoped device handles work only on the opmode thread
-and expire permanently at detach. Raw hardware-map access for integrations such
-as Pedro is an explicit escape hatch; release those references at detach.
+Built-in wrappers can issue cleanup commands during `onDetach`. The framework
+then clears their SDK handles and command caches. Disabled and detached wrappers
+ignore writes. Direct SDK interface handles from `hardware.get(...)` work only
+on the opmode thread and expire permanently at detach. Raw hardware-map access
+for integrations such as Pedro is an explicit escape hatch. Drop those references
+in `onDetach`.
 
 The FSM callback map and the component's `changeState` block both use
 `from(...) to ...` for transitions with one or more sources.

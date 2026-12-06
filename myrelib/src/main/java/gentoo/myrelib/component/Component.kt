@@ -28,6 +28,7 @@ abstract class Component {
         this.disabled = disabled
         attached = true // Includes partially attached components in rollback.
         if(!disabled) {
+            hardware.bindDeclaredDevices()
             onAttach()
             if(!initialized) {
                 onInitialize()
@@ -58,10 +59,7 @@ abstract class Component {
     internal fun startSession() { if(!disabled) onStart() }
 
     /** Release this run's handles/tasks; ordinary fields survive. Called even if disabled. */
-    protected open fun onDetach() { release() }
+    protected open fun onDetach() {}
 
     abstract fun tick()
-
-    /** Legacy cleanup hook, also called by the default [onDetach]. Must support later attachment. */
-    open fun release() {}
 }

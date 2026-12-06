@@ -1,17 +1,13 @@
 package org.firstinspires.ftc.teamcode.component
 
-import com.qualcomm.robotcore.hardware.Servo
 import gentoo.myrelib.component.FSM
 import gentoo.myrelib.component.StatefulComponent
+import gentoo.myrelib.hardware.Servo
 
 class Claw : StatefulComponent<Claw.State>() {
     enum class State { CLOSED, OPEN }
 
-    private var servo: Servo? = null
-
-    override fun onAttach() {
-        servo = hardware.get(HARDWARE_NAME)
-    }
+    private val servo = Servo(hardware, HARDWARE_NAME)
 
     override val fsm = FSM(State.CLOSED) {
         transition[from(State.CLOSED) to State.OPEN]
@@ -28,16 +24,14 @@ class Claw : StatefulComponent<Claw.State>() {
     }
 
     private fun applyState() {
-        servo?.position = when(state) {
+        servo.position = when(state) {
             State.CLOSED -> CLOSED_POSITION
             State.OPEN -> OPEN_POSITION
         }
     }
 
     override fun onDetach() {
-        // Apply any explicit cancellation transition, then drop this run's handle.
-        try { if(!disabled) applyState() }
-        finally { servo = null }
+        if(!disabled) applyState()
     }
 
     companion object {
