@@ -23,10 +23,45 @@ import com.pedropathing.paths.Path as PedroPath
 import com.qualcomm.robotcore.eventloop.opmode.OpMode as FTCOpMode
 
 typealias FollowerFactory = (HardwareMap) -> Follower
+typealias RobotFactory<T> = (Context) -> T
+
+/** Inputs used to construct one opmode's robot instance. */
+class Context internal constructor(
+    val hardware: HardwareAccess,
+    val config: ComponentConfig,
+    val followerFactory: FollowerFactory,
+    val alliance: Alliance?,
+    internal val components: ComponentRegistry,
+)
+
+/** Owns all components constructed for one opmode. */
+open class BaseRobotInstance(context: Context) {
+    private val hardware = context.hardware
+    private val config = context.config.instance()
+    val alliance = context.alliance
+    val components = context.components
+    val actions by component(::ActionController)
+    val motion by component { hardware, disabled ->
+        MotionController(hardware, context.followerFactory, disabled)
+    }
+
+    protected fun <T : Component> component(factory: (HardwareAccess, Boolean) -> T) =
+        ComponentDelegate { name ->
+            val disabled = config.isDisabled(name)
+            components.register(name, factory(hardware.forComponent(disabled), disabled))
+        }
+
+    class ComponentDelegate<T : Component> internal constructor(private val register: (String) -> T) {
+        operator fun provideDelegate(thisRef: BaseRobotInstance, property: KProperty<*>): ReadOnlyProperty<BaseRobotInstance, T> {
+            val component = register(property.name)
+            return ReadOnlyProperty { _, _ -> component }
+        }
+    }
+}
 
 enum class State { IDLE, INIT, PLAY }
 
-/** One opmode execution and its FTC context, independent of persistent mechanism state. */
+/** One opmode execution and its FTC context. */
 class RobotSession internal constructor(
     val opMode: FTCOpMode,
     val alliance: Alliance?,
@@ -66,70 +101,32 @@ class RobotSession internal constructor(
     }
 }
 
-/**
- * Process-wide robot lifecycle. The robot defines and stores the hardware and logical components
- * that are used throughout a game.
- */
-abstract class BaseRobot {
+/** Process-wide robot singleton that creates a fresh robot instance at each FTC INIT. */
+abstract class BaseRobot<T : BaseRobotInstance> {
     companion object {
-        val INSTANCE: BaseRobot
+        val INSTANCE: BaseRobot<*>
             get() = singleton
                 ?: throw IllegalStateException("Robot singleton not present")
 
-        private var singleton: BaseRobot? = null
+        private var singleton: BaseRobot<*>? = null
     }
 
-    private val definitions = linkedMapOf<String, ComponentDelegate<*>>()
-    private var componentsCreated = false
+    private var currentInstance: T? = null
     private var telemetry: MatchRecorder? = null
     private var currentSession: RobotSession? = null
     private var resetting = false
-    private var attaching = false
+    private var initializing = false
     private var startingRecording = false
-    val components = ComponentRegistry { publishState(record = false, force = false) }
-    val actions by component(::ActionController)
-    val motion by component(::MotionController)
-
-    /** Registers a factory now; constructs the component only during the first INIT. */
-    protected fun <T : Component> component(factory: () -> T) = ComponentDelegate(factory)
-
-    class ComponentDelegate<T : Component> internal constructor(private var factory: (() -> T)?) {
-        private var value: T? = null
-
-        operator fun provideDelegate(
-            thisRef: BaseRobot,
-            property: KProperty<*>
-        ): ReadOnlyProperty<BaseRobot, T> {
-            check(!thisRef.attaching && !thisRef.componentsCreated) { "Declare components before the first INIT" }
-            check(property.name !in thisRef.definitions) { "Component '${property.name}' is already declared" }
-            thisRef.definitions[property.name] = this
-            return ReadOnlyProperty { _, _ ->
-                value
-                    ?: error("Component '${property.name}' is unavailable before the first opmode INIT")
-            }
-        }
-
-        internal fun create(name: String, registry: ComponentRegistry) {
-            if(value != null) return
-            val component = checkNotNull(factory).invoke()
-            registry.register(name, component)
-            value = component
-            factory = null
-        }
-    }
-
-    /** Constructs components once, during the first startOpMode call. */
-    private fun init() {
-        if(componentsCreated) return
-        definitions.forEach { (name, definition) -> definition.create(name, components) }
-        componentsCreated = true
-    }
+    protected val instance: T get() = currentInstance ?: error("Robot has no active instance")
+    val components: ComponentRegistry get() = instance.components
+    val actions: ActionController get() = instance.actions
+    val motion: MotionController get() = instance.motion
 
     val session: RobotSession
         get() = currentSession ?: error("Robot has no active opmode session")
     val state: State get() = currentSession?.state ?: State.IDLE
 
-    val isInited: Boolean get() = currentSession != null
+    val isInited: Boolean get() = currentInstance != null
 
     val alliance: Alliance? get() = session.alliance
 
@@ -145,7 +142,7 @@ abstract class BaseRobot {
      * Current follower estimate, cached by the follower exactly once per component tick.
      * Once the robot is initialized this always returns a pose, substituting the
      * field origin when the follower is disabled or has not localized yet. It
-     * throws before the first initialization. Use [strictPose] where the
+     * throws while no robot instance is active. Use [strictPose] where the
      * origin would be a wrong answer rather than a harmless default.
      */
     val pose: Pose
@@ -153,14 +150,14 @@ abstract class BaseRobot {
 
     /**
      * Current follower estimate, cached by the follower exactly once per component tick.
-     * Null until a pose has been established. A retained pose can be stale while idle
-     * or disabled; this getter never polls hardware.
+     * Null while idle or until the current instance has established a pose.
      */
     val strictPose: Pose?
-        get() = motion.pose
+        get() = currentInstance?.motion?.pose
 
     abstract val config: ComponentConfig
     abstract val followerFactory: FollowerFactory
+    abstract val robotFactory: RobotFactory<T>
 
     protected open val recordingConfig = RecordingConfig()
 
@@ -191,7 +188,7 @@ abstract class BaseRobot {
     fun startRecording() {
         val active = session
         active.checkThread()
-        check(!attaching && !resetting && !startingRecording) { "Start recording from an opmode hook" }
+        check(!initializing && !resetting && !startingRecording) { "Start recording from an opmode hook" }
         val sender = checkNotNull(telemetry)
         if(sender.hasStarted || !recordingConfig.enabled) return
         val file = RecordingFiles.newFile() ?: return
@@ -225,13 +222,13 @@ abstract class BaseRobot {
         singleton = this
     }
 
-    /** Attaches this robot to a new opmode session during FTC INIT. */
+    /** Creates the robot instance and components for this FTC INIT. */
     fun startOpMode(
         opMode: FTCOpMode,
         alliance: Alliance? = null,
         config: ComponentConfig = this.config,
     ): RobotSession {
-        check(!resetting && !attaching && !startingRecording) { "Cannot start an opmode session from a lifecycle callback" }
+        check(!resetting && !initializing && !startingRecording) { "Cannot start an opmode session from a lifecycle callback" }
         reset()
         val hardwareMap = opMode.hardwareMap
         PoseRepository.attach(hardwareMap.appContext)
@@ -245,7 +242,7 @@ abstract class BaseRobot {
         )
     }
 
-    /** Specialized opmode attachment seam, also usable with hardwareless sources on the JVM. */
+    /** Specialized initialization seam, also usable with hardwareless sources on the JVM. */
     protected fun startOpMode(
         opMode: FTCOpMode,
         alliance: Alliance? = null,
@@ -253,9 +250,9 @@ abstract class BaseRobot {
         config: ComponentConfig = this.config,
         followerFactory: FollowerFactory = this.followerFactory,
     ): RobotSession {
-        check(!resetting && !attaching && !startingRecording) { "Cannot start an opmode session from a lifecycle callback" }
+        check(!resetting && !initializing && !startingRecording) { "Cannot start an opmode session from a lifecycle callback" }
         reset()
-        return attach(
+        return initialize(
             hardware,
             config,
             followerFactory,
@@ -263,20 +260,20 @@ abstract class BaseRobot {
         )
     }
 
-    private fun attach(
+    private fun initialize(
         hardware: HardwareAccess,
         config: ComponentConfig,
         followerFactory: FollowerFactory,
         newSession: RobotSession,
     ): RobotSession {
-        attaching = true
+        val registry = ComponentRegistry(newSession.owner) { publishState(record = false, force = false) }
+        initializing = true
+        currentSession = newSession
         try {
             RobotTelemetryBridge.begin(newSession.opModeName, WIDTH, LENGTH)
-            val snapshot = config.instance()
-            init()
-            currentSession = newSession
-            motion.prepare(followerFactory)
-            components.attach(hardware, snapshot)
+            currentInstance = robotFactory(Context(hardware, config, followerFactory, newSession.alliance, registry)).also {
+                check(it.components === registry) { "The robot factory must use the current opmode's context" }
+            }
             val sender = MatchRecorder(recordingConfig)
             telemetry = sender
             configureRecording(sender)
@@ -287,37 +284,24 @@ abstract class BaseRobot {
             return newSession
         }
         catch(failure: Throwable) {
-            attaching = false
+            initializing = false
             try {
-                reset()
+                // The factory can fail after registering components but before returning an instance.
+                reset(registry)
             }
             catch(cleanupFailure: Throwable) {
                 if(failure !== cleanupFailure) failure.addSuppressed(cleanupFailure)
             }
-            RobotTelemetryBridge.stop()
             throw failure
         }
         finally {
-            attaching = false
+            initializing = false
         }
     }
 
-    /** Runs component start hooks at PLAY. For bare FTC opmodes, also signals PLAY. */
+    /** Marks the session started. For bare FTC opmodes, this signals PLAY. */
     fun start() {
-        val active = session
-        active.markStarted()
-        try {
-            components.start()
-        }
-        catch(failure: Throwable) {
-            try {
-                reset()
-            }
-            catch(cleanupFailure: Throwable) {
-                if(failure !== cleanupFailure) failure.addSuppressed(cleanupFailure)
-            }
-            throw failure
-        }
+        session.markStarted()
     }
 
     fun removeAllActions() = actions.removeAll()
@@ -326,22 +310,25 @@ abstract class BaseRobot {
         if(currentSession === session) reset()
     }
 
-    /** End execution and revoke hardware, retaining component identity and ordinary fields. */
-    fun reset() {
-        check(!attaching && !startingRecording) { "Cannot reset a session from an attachment or recording callback" }
+    /** Ends execution, releases components, and discards the opmode's robot instance. */
+    fun reset() = reset(currentInstance?.components)
+
+    private fun reset(registry: ComponentRegistry?) {
+        check(!initializing && !startingRecording) { "Cannot reset a session from an initialization or recording callback" }
         if(resetting) return
         currentSession?.checkThread()
         resetting = true
         val active = currentSession
         try {
             cleanupAll(
-                { if(active != null) cleanupAll({ actions.removeAll() }, { components.detach() }) },
+                { registry?.release() },
                 { telemetry?.stop() },
                 { RobotTelemetryBridge.stop() },
             )
         }
         finally {
             telemetry = null
+            currentInstance = null
             active?.end()
             currentSession = null
             resetting = false

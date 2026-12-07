@@ -5,10 +5,16 @@ import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction
 import kotlin.math.abs
 
-class Motor(private val hardware: HardwareAccess, name: String, config: Motor.() -> Unit) {
-    constructor(hardware: HardwareAccess, name: String) : this(hardware, name, {})
+class Motor(hardware: HardwareAccess, name: String) {
+    constructor(hardware: HardwareAccess, name: String, config: Motor.() -> Unit) : this(
+        hardware,
+        name
+    ) {
+        config()
+    }
 
-    private var motor: DcMotorEx? = null
+    private val motor: DcMotorEx? = hardware.get(name)
+
     /** null until this wrapper has commanded the device in its current direction */
     private var lastPower: Double? = null
     private val powerThreshold: Double = HardwareDefaults.POWER_WRITE_THRESHOLD
@@ -16,7 +22,7 @@ class Motor(private val hardware: HardwareAccess, name: String, config: Motor.()
     var power: Double
         get() = lastPower ?: 0.0
         set(power) {
-            if(power.isNaN() || (motor == null && hardware.managed)) return
+            if(power.isNaN()) return
             val last = lastPower
             if(last == null || abs(power - last) > powerThreshold || (power == 0.0 && last != 0.0)) {
                 motor?.power = power
@@ -48,14 +54,4 @@ class Motor(private val hardware: HardwareAccess, name: String, config: Motor.()
         set(value) {
             motor?.zeroPowerBehavior = value
         }
-
-    init {
-        hardware.bindDevice(DcMotorEx::class.java, name, attach = { device ->
-            motor = device
-            config()
-        }, detach = {
-            motor = null
-            lastPower = null
-        })
-    }
 }

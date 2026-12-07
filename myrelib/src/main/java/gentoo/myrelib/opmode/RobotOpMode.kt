@@ -4,15 +4,15 @@ import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.robot.RobotSession
 import gentoo.myrelib.util.Alliance
 
-/** Opmode execution with persistent robot components attached during INIT. */
+/** Opmode execution with a fresh robot instance constructed during INIT. */
 abstract class RobotOpMode(
     open val alliance: Alliance? = null
 ) : OpMode() {
     private val robot = BaseRobot.INSTANCE
-    private var attachedSession: RobotSession? = null
+    private var activeSession: RobotSession? = null
 
     override fun initStartPre() {
-        attachedSession = robot.startOpMode(this, alliance, robot.config)
+        activeSession = robot.startOpMode(this, alliance, robot.config)
         robot.startRecording()
     }
 
@@ -25,16 +25,16 @@ abstract class RobotOpMode(
     final override fun playTickPost() = robot.recordState()
 
     final override fun playStopPre() {
-        if(robot.isInited && robot.session === attachedSession) robot.recordState(force = true)
+        if(robot.isInited && robot.session === activeSession) robot.recordState(force = true)
     }
 
     override fun cleanup() {
-        val curSession = attachedSession ?: return
+        val curSession = activeSession ?: return
         try {
             robot.reset(curSession)
         }
         finally {
-            attachedSession = null
+            activeSession = null
         }
     }
 }

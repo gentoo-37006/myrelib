@@ -83,12 +83,7 @@ class ConsumerContractTest {
         assertSame(opMode, Robot.session.opMode)
     }
 
-    @Before fun initialize() {
-        Robot.reset()
-        initializeRobot()
-        Robot.claw.close()
-        Robot.reset()
-    }
+    @Before fun initialize() = Robot.reset()
 
     @After fun cleanup() = Robot.reset()
 
@@ -179,16 +174,17 @@ class ConsumerContractTest {
         opMode.loop()
         assertNotSame(first, Robot.runningActions.getValue(ClawActions.HOLD_OPEN))
 
+        val claw = Robot.claw
         opMode.stop()
         opMode.gamepad2.b = true
         opMode.pollInputs()
         assertEquals(1, operatorPresses)
         assertFalse(Robot.isInited)
-        assertEquals(Claw.State.CLOSED, Robot.claw.state)
+        assertEquals(Claw.State.CLOSED, claw.state)
     }
 
     @Test
-    fun `teleop cleanup preserves an attachment failure before inputs exist`() {
+    fun `teleop cleanup preserves a hardware lookup failure before inputs exist`() {
         val failure = IllegalStateException("Test hardware lookup failed")
         val opMode = object : Teleop(Alliance.BLUE) {
             override val startPose = Alliance.BLUE to Pose()
@@ -248,7 +244,7 @@ class ConsumerContractTest {
     }
 
     @Test
-    fun `reset cancels consumer actions and reattaches the same components`() {
+    fun `reset cancels consumer actions and the next INIT creates fresh components`() {
         val hardware = FakeHardware()
         initializeRobot(hardware = hardware.access)
         val oldClaw = Robot.claw
@@ -260,15 +256,16 @@ class ConsumerContractTest {
         assertEquals(Claw.State.CLOSED, oldClaw.state)
         assertEquals(Claw.CLOSED_POSITION, hardware.positions.last(), 0.0)
         assertFalse(Robot.isInited)
+        assertThrows(IllegalStateException::class.java) { Robot.claw }
 
         initializeRobot()
-        assertSame(oldClaw, Robot.claw)
+        assertNotSame(oldClaw, Robot.claw)
         assertTrue(Robot.runningActions.isEmpty())
         assertEquals(Claw.State.CLOSED, Robot.claw.state)
     }
 
     @Test
-    fun `ordinary component state persists across opmodes without a persistence field`() {
+    fun `ordinary component state starts fresh in the next opmode`() {
         val autonHardware = FakeHardware()
         initializeRobot(hardware = autonHardware.access)
         val claw = Robot.claw
@@ -276,15 +273,14 @@ class ConsumerContractTest {
         Robot.components.tick()
         Robot.reset()
         assertEquals(Claw.State.OPEN, claw.state)
-        assertTrue(claw.disabled)
 
         val teleopHardware = FakeHardware()
         initializeRobot(hardware = teleopHardware.access)
-        assertSame(claw, Robot.claw)
-        assertEquals(Claw.State.OPEN, Robot.claw.state)
+        assertNotSame(claw, Robot.claw)
+        assertEquals(Claw.State.CLOSED, Robot.claw.state)
         assertTrue(teleopHardware.positions.isEmpty())
         Robot.components.tick()
-        assertEquals(listOf(Claw.OPEN_POSITION), teleopHardware.positions)
+        assertEquals(listOf(Claw.CLOSED_POSITION), teleopHardware.positions)
     }
 
     @Test

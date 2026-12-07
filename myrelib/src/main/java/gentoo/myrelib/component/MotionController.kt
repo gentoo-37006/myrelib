@@ -19,32 +19,12 @@ import gentoo.myrelib.util.cleanupAll
 import kotlin.math.hypot
 import kotlin.math.sign
 
-open class MotionController : Component {
-    private var followerFactory: ((HardwareMap) -> Follower)? = null
-
-    constructor() : super()
-
-    internal fun prepare(factory: (HardwareMap) -> Follower) { followerFactory = factory }
-    private var follower: Follower? = null
-
-    /** Standalone integration seam; robot components use the attachment constructor. */
-    constructor(hardware: HardwareAccess, followerFactory: (HardwareMap) -> Follower, disabled: Boolean) :
-        super(hardware, disabled) {
-        this.followerFactory = followerFactory
-        follower = this.hardware.hardwareMapOrNull?.let(followerFactory)
-    }
-
-    override fun onAttach() {
-        follower = hardware.hardwareMapOrNull?.let { checkNotNull(followerFactory).invoke(it) }
-        // Restore the established field reference without resuming an old path or drive command.
-        pose?.let { follower?.setPose(it.toPedro()) }
-        lockedHeading = null
-        fieldCentricHeading = null
-        pathT = 0.0
-        pathProgress = 0.0
-        speed = 0.0
-        turnRate = 0.0
-    }
+open class MotionController(
+    hardware: HardwareAccess,
+    followerFactory: (HardwareMap) -> Follower,
+    disabled: Boolean,
+) : Component(hardware, disabled) {
+    private var follower: Follower? = this.hardware.hardwareMapOrNull?.let(followerFactory)
 
     private var segmentDistances: List<Double> = emptyList()
     private var pathArcLength: PathArcLength? = null
@@ -237,7 +217,7 @@ open class MotionController : Component {
         PoseRepository.record(pose)
     }
 
-    override fun onDetach() {
+    override fun release() {
         val previous = follower
         try {
             cleanupAll(
@@ -247,7 +227,6 @@ open class MotionController : Component {
         }
         finally {
             follower = null
-            followerFactory = null
             lockedHeading = null
             fieldCentricHeading = null
             segmentDistances = emptyList()

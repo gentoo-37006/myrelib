@@ -126,10 +126,7 @@ class MotionControllerTest {
         val drivetrain = TestDrivetrain()
         val algorithm = TestAlgorithm()
         val follower = Follower(localizer, drivetrain, algorithm)
-        val controller = MotionController().apply {
-            prepare { follower }
-            attach(testHardwareScope(), disabled = false)
-        }
+        val controller = MotionController(testHardwareScope(), { follower }, disabled = false)
         return Fixture(controller, follower, localizer, drivetrain, algorithm)
     }
 
@@ -254,7 +251,7 @@ class MotionControllerTest {
     }
 
     @Test
-    fun `stop leaves follow mode and detach immediately stops the drivetrain`() {
+    fun `stop leaves follow mode and release immediately stops the drivetrain`() {
         val fixture = fixture()
         val path = Paths.line(PedroPose(0.0, 0.0), PedroPose(1.0, 0.0)).constant(0.0)
 
@@ -265,7 +262,7 @@ class MotionControllerTest {
 
         fixture.controller.moveRobotCentric(1.0, 0.0, 0.0)
         fixture.controller.tick()
-        fixture.controller.detach()
+        fixture.controller.release()
 
         assertEquals(1, fixture.drivetrain.stopCount)
         assertEquals(0.0, fixture.drivetrain.powers.forward(), 1e-9)

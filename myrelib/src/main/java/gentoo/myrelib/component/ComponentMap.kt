@@ -29,9 +29,6 @@ class ComponentMap {
         return components[name]
     }
 
-    internal val entries: List<Pair<String, Component>>
-        get() = listOfNotNull(actionController) + components.map { it.key to it.value }
-
     val values: Collection<Component>
         get() {
             val list = mutableListOf<Component>()

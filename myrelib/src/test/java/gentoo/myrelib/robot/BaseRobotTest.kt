@@ -28,46 +28,50 @@ internal class HardwarelessOpMode : FTCOpMode() {
     override fun loop() = Unit
 }
 
-internal class LifecycleComponent : Component() {
+internal class LifecycleComponent(hardware: HardwareAccess, disabled: Boolean) : Component(hardware, disabled) {
     var ticks = 0
-    var attachments = 0
-    var initializations = 0
-    var starts = 0
     var releases = 0
     var calibrationOffset = 0
-    var measuredPosition = 0
-    var attachFailure: Throwable? = null
+    val measuredPosition = this.hardware.get<DcMotorEx>("turret")?.currentPosition ?: 0
     var releaseFailure: Throwable? = null
-    private var motor: DcMotorEx? = null
 
-    override fun onAttach() {
-        attachments++
-        motor = hardware.get("turret")
-        measuredPosition = (motor?.currentPosition ?: 0) - calibrationOffset
-        attachFailure?.let { throw it }
-    }
-    override fun onInitialize() { initializations++ }
-    override fun onStart() { starts++ }
     override fun tick() { ticks++ }
-    override fun onDetach() {
-        motor = null
+    override fun release() {
         releases++
         releaseFailure?.let { throw it }
     }
 }
 
-internal object LifecycleRobot : BaseRobot() {
+internal class LifecycleRobotInstance(
+    context: Context,
+    constructionFailure: Throwable? = null,
+    rollbackFailure: Throwable? = null,
+) : BaseRobotInstance(context) {
+    val component by component { hardware, disabled ->
+        LifecycleComponent(hardware, disabled).apply { releaseFailure = rollbackFailure }
+    }
+    val last by component { hardware, disabled ->
+        constructionFailure?.let { throw it }
+        LifecycleComponent(hardware, disabled)
+    }
+}
+
+internal object LifecycleRobot : BaseRobot<LifecycleRobotInstance>() {
     override val LENGTH = 16.0
     override val WIDTH = 16.0
     override val config = ComponentConfig.enableAll()
     override val followerFactory: FollowerFactory = { error("Hardwareless test must not construct a follower") }
     var constructions = 0
         private set
-    val component by component {
+    var constructionFailure: Throwable? = null
+    var rollbackFailure: Throwable? = null
+    override val robotFactory: RobotFactory<LifecycleRobotInstance> = { context ->
         constructions++
-        LifecycleComponent()
+        LifecycleRobotInstance(context, constructionFailure, rollbackFailure)
     }
-    val last by component(::LifecycleComponent)
+    val component get() = instance.component
+    val last get() = instance.last
+
     var recordingSetups = 0
     var recordingValue = 0
     var stateReads = 0
@@ -80,9 +84,6 @@ internal object LifecycleRobot : BaseRobot() {
             recordingValue
         }
     }
-    val constructionsAtDeclaration = constructions
-    val prematureReadFailure = runCatching { component }.exceptionOrNull()
-
     fun initializeRobot(
         alliance: Alliance? = null,
         hardware: HardwareAccess = HardwareAccess.empty(),
@@ -92,7 +93,8 @@ internal object LifecycleRobot : BaseRobot() {
     ) = startOpMode(opMode, alliance, hardware, config, followerFactory)
 }
 
-internal object DuplicateRobot : BaseRobot() {
+internal object DuplicateRobot : BaseRobot<BaseRobotInstance>() {
+    override val robotFactory = ::BaseRobotInstance
     override val LENGTH = 16.0
     override val WIDTH = 16.0
     override val config = ComponentConfig.enableAll()
@@ -103,16 +105,16 @@ class BaseRobotTest {
     @get:Rule val temporary = TemporaryFolder()
     private val robot = LifecycleRobot
     private val noMotion = object : ComponentConfig() {
-        override fun componentBindings() = bind(BaseRobot::motion to true)
+        override fun componentBindings() = bind(LifecycleRobotInstance::motion to true)
     }
 
     @Before fun clearRobotState() { robot.reset() }
     @After fun resetRobotState() {
-        if(robot.constructions > 0) {
-            robot.component.attachFailure = null
+        robot.constructionFailure = null
+        robot.rollbackFailure = null
+        if(robot.isInited) {
             robot.component.releaseFailure = null
             robot.last.releaseFailure = null
-            robot.component.calibrationOffset = 0
         }
         robot.reset()
         robot.lastRecorder?.awaitClosed()
@@ -124,64 +126,24 @@ class BaseRobotTest {
         assertEquals(8.0, robot.HALF_WIDTH, 0.0)
     }
 
-    @Test fun `single robot declarations defer component construction and reads until INIT`() {
-        assertEquals(0, robot.constructionsAtDeclaration)
-        assertTrue(robot.prematureReadFailure is IllegalStateException)
-        assertTrue(robot.prematureReadFailure!!.message!!.contains("first opmode INIT"))
+    @Test fun `each FTC INIT constructs fresh components and reset releases them`() {
+        val constructions = robot.constructions
+        assertThrows(IllegalStateException::class.java) { robot.component }
+        assertEquals(constructions, robot.constructions)
+
         robot.initializeRobot(config = ComponentConfig.disableAll())
-        val component = robot.component
-        val registryComponent = robot.components["component"]
-        assertSame(component, registryComponent)
-        assertEquals(1, robot.constructions)
-        assertTrue(component.disabled)
+        val first = robot.component
+        assertSame(first, robot.components["component"])
+        assertEquals(constructions + 1, robot.constructions)
+        assertTrue(first.disabled)
         robot.reset()
+        assertThrows(IllegalStateException::class.java) { robot.component }
+        assertEquals(1, first.releases)
+
         robot.initializeRobot()
-        assertSame(component, robot.component)
-        assertEquals(1, robot.constructions)
-    }
-
-    @Test fun `first disabled attachment defers one-time setup until the first enabled INIT`() {
-        val component = LifecycleComponent()
-        val registry = gentoo.myrelib.component.ComponentRegistry()
-        registry.register("component", component)
-        registry.attach(HardwareAccess.empty(), ComponentConfig.disableAll().instance())
-        assertEquals(0, component.initializations)
-        registry.detach()
-        repeat(2) {
-            registry.attach(HardwareAccess.empty(), ComponentConfig.enableAll().instance())
-            registry.detach()
-        }
-        assertEquals(2, component.attachments)
-        assertEquals(1, component.initializations)
-        assertEquals(3, component.releases)
-    }
-
-    @Test fun `failed one-time setup is cleaned up and retried only until it succeeds`() {
-        var attempts = 0
-        var detaches = 0
-        val failure = IllegalStateException("not ready")
-        val component = object : Component() {
-            override fun onInitialize() {
-                attempts++
-                if(attempts == 1) throw failure
-            }
-            override fun onDetach() { detaches++ }
-            override fun tick() = Unit
-        }
-        val registry = gentoo.myrelib.component.ComponentRegistry()
-        registry.register("mechanism", component)
-        assertSame(failure, assertThrows(IllegalStateException::class.java) {
-            registry.attach(HardwareAccess.empty(), ComponentConfig.enableAll().instance())
-        })
-        registry.detach()
-        repeat(2) {
-            registry.attach(HardwareAccess.empty(), ComponentConfig.enableAll().instance())
-            registry.detach()
-        }
-        registry.detach()
-        assertEquals(2, attempts)
-        assertEquals(3, detaches)
-        assertTrue(component.disabled)
+        assertNotSame(first, robot.component)
+        assertFalse(robot.component.disabled)
+        assertEquals(constructions + 2, robot.constructions)
     }
 
     @Test fun `a second robot object in the same class loader is rejected`() {
@@ -213,70 +175,62 @@ class BaseRobotTest {
         assertFalse(RobotTelemetryBridge.snapshot().active)
     }
 
-    @Test fun `opmodes reuse component identity and calibration but refresh measurements`() {
+    @Test fun `new components read their own measurements and start with fresh logical state`() {
         var encoder = 165
         val motor = Proxy.newProxyInstance(DcMotorEx::class.java.classLoader, arrayOf(DcMotorEx::class.java)) { _, method, _ ->
             when(method.name) {
                 "getCurrentPosition" -> encoder
-                else -> error("Attachment must only read position, got ${method.name}")
+                else -> error("Construction must only read position, got ${method.name}")
             }
         }
         val hardware = HardwareAccess.from(object : HardwareMap(null, null) {
             override fun <T : Any?> get(classOrInterface: Class<out T>, deviceName: String): T = classOrInterface.cast(motor)!!
         })
-        robot.initializeRobot(config = ComponentConfig.disableAll())
-        val original = robot.component
-        original.calibrationOffset = 100
-        val initializations = original.initializations
         robot.initializeRobot(Alliance.BLUE, hardware, noMotion)
+        val original = robot.component
         val autonSession = robot.session
-        assertSame(original, robot.component)
-        assertEquals(65, original.measuredPosition)
-        val afterFirstInit = original.initializations
-        assertTrue(afterFirstInit == initializations || afterFirstInit == initializations + 1)
+        original.calibrationOffset = 100
+        assertEquals(165, original.measuredPosition)
+
         robot.reset()
-        encoder = 190 // Physical movement while idle; no component tick occurs.
+        encoder = 190
         robot.initializeRobot(Alliance.RED, hardware, noMotion)
-        assertSame(original, robot.component)
+        val fresh = robot.component
+        assertNotSame(original, fresh)
         assertNotSame(autonSession, robot.session)
         assertEquals(State.IDLE, autonSession.state)
-        assertEquals(90, original.measuredPosition)
-        assertEquals(100, original.calibrationOffset)
-        assertEquals(afterFirstInit, original.initializations)
-        assertEquals(1, robot.constructions)
+        assertEquals(190, fresh.measuredPosition)
+        assertEquals(0, fresh.calibrationOffset)
     }
 
-    @Test fun `each session snapshots configuration before attachment`() {
+    @Test fun `each session snapshots configuration before creating components`() {
         var disabled = true
         val config = object : ComponentConfig() {
-            override fun componentBindings() = bind(LifecycleRobot::component to disabled)
+            override fun componentBindings() = bind(LifecycleRobotInstance::component to disabled)
         }
         robot.initializeRobot(config = config)
         val component = robot.component
-        val ticks = component.ticks
         disabled = false
         robot.components.tick()
         assertTrue(component.disabled)
-        assertEquals(ticks, component.ticks)
+        assertEquals(0, component.ticks)
+
         robot.initializeRobot(config = config)
         robot.components.tick()
-        assertFalse(component.disabled)
-        assertEquals(ticks + 1, component.ticks)
+        assertFalse(robot.component.disabled)
+        assertEquals(1, robot.component.ticks)
     }
 
-    @Test fun `start runs once per session and reset disables retained references`() {
+    @Test fun `start signals PLAY once and reset releases the components once`() {
         robot.initializeRobot()
         val component = robot.component
-        val starts = component.starts
-        val releases = component.releases
         robot.start()
         assertEquals(State.PLAY, robot.state)
-        assertEquals(starts + 1, component.starts)
         assertThrows(IllegalStateException::class.java) { robot.start() }
         robot.reset()
         robot.reset()
-        assertTrue(component.disabled)
-        assertEquals(releases + 1, component.releases)
+        assertEquals(1, component.releases)
+        assertFalse(robot.isInited)
     }
 
     @Test fun `robot state follows the framework opmode phase until the session ends`() {
@@ -373,27 +327,23 @@ class BaseRobotTest {
         assertTrue(robot.runningActions.isEmpty())
     }
 
-    @Test fun `failed INIT rolls back attached components and permits another session`() {
-        robot.initializeRobot(config = ComponentConfig.disableAll())
-        val component = robot.component
-        val attachFailure = IllegalStateException("attachment failed")
-        val cleanupFailure = IllegalArgumentException("detach failed")
-        robot.reset()
-        component.attachFailure = attachFailure
-        component.releaseFailure = cleanupFailure
-        val releases = component.releases
+    @Test fun `failed construction releases already created components and permits another session`() {
+        val constructionFailure = IllegalStateException("construction failed")
+        val cleanupFailure = IllegalArgumentException("release failed")
+        robot.constructionFailure = constructionFailure
+        robot.rollbackFailure = cleanupFailure
+
         val failure = assertThrows(IllegalStateException::class.java) { robot.initializeRobot(Alliance.BLUE) }
-        assertSame(attachFailure, failure)
+        assertSame(constructionFailure, failure)
         assertEquals(listOf(cleanupFailure), failure.suppressed.toList())
-        assertEquals(releases + 1, component.releases)
         assertFalse(robot.isInited)
-        assertTrue(component.disabled)
         assertFalse(RobotTelemetryBridge.snapshot().active)
         assertThrows(IllegalStateException::class.java) { robot.alliance }
-        component.attachFailure = null
-        component.releaseFailure = null
+
+        robot.constructionFailure = null
+        robot.rollbackFailure = null
         robot.initializeRobot()
-        assertSame(component, robot.component)
+        assertTrue(robot.isInited)
     }
 
     @Test fun `reset attempts all cleanup and preserves action and component failures`() {
@@ -401,19 +351,17 @@ class BaseRobotTest {
         val first = IllegalStateException("action failed")
         val second = IllegalArgumentException("component failed")
         val third = AssertionError("last failed")
-        val instance = robot
-        val releases = instance.last.releases
-        instance.component.releaseFailure = second
-        instance.last.releaseFailure = third
+        val last = robot.last
+        robot.component.releaseFailure = second
+        last.releaseFailure = third
         val failing by actionType { object : Action() {
             override fun stop(interrupted: Boolean) { throw first }
         } }
         failing.submit()
         val thrown = assertThrows(IllegalStateException::class.java) { robot.reset() }
         assertSame(first, thrown)
-        assertSame(second, thrown.suppressed.single())
-        assertSame(third, second.suppressed.single())
-        assertEquals(releases + 1, instance.last.releases)
+        assertEquals(listOf(second, third), thrown.suppressed.toList())
+        assertEquals(1, last.releases)
         assertFalse(robot.isInited)
         assertFalse(RobotTelemetryBridge.snapshot().active)
         robot.reset()

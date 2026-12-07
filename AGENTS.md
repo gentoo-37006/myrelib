@@ -42,62 +42,44 @@ hardware scoping, coordinates, persistence, configuration, and file protocols.
 Do not require a test per component or action, or pin changing season behavior.
 Regression tests should fail against the previous implementation.
 
-The framework has no season singleton. A consumer supplies one `BaseRobot`
-singleton that owns its components, action controller, and concrete motion
-controller directly; there is no separate robot-instance type or robot factory.
-Declare `val turret by component(::Turret)` on that singleton. Component delegates
-register factories at declaration and construct them in declaration order only
-during the first opmode INIT. Early property reads fail without constructing a
-component; property references used for configuration do not read components.
-Successfully created components are retained if a later factory fails, and only
-unfinished factories are retried. The KSP processor generates an FTC
-`@OpModeRegistrar` beside the visible top-level season robot object in the
-consuming module. This loads the singleton when opmodes are registered. Opmode
-constructors can pass `alliance` directly. Use no-argument `Component()` /
-`StatefulComponent()` constructors. Ordinary fields and FSM state survive normal
-opmode transitions without persistence annotations. A fresh `RobotSession` owns
-each run's FTC opmode reference and alliance. `session.opMode`
-exposes the current opmode's telemetry, gamepads, timing, and other FTC data.
-The viewer and recordings derive the opmode name from its class's simple name.
-`startOpMode(...)` takes the opmode and derives hardware access from its map,
-attaching the robot at each FTC INIT. The first call invokes internal `init()`
-to construct components once. Robot and session state follow the framework
-opmode's INIT/PLAY phase, with IDLE after reset. `start()` runs component start
-hooks and signals PLAY for bare FTC opmodes.
-Hardwareless tests supply a lightweight FTC opmode stub to the protected
-`startOpMode` seam.
-Reset drops the robot's session reference without discarding its components.
-Do not retain sessions or opmodes in persistent component fields or app-lifetime
-bridges; use the current session when opmode data is needed.
+The framework has no season singleton. A consumer supplies one
+`BaseRobot<RobotInstance>` singleton and a `robotFactory` that constructs its
+`BaseRobotInstance` subclass from the supplied `Context`. Declare components
+on the instance with `val turret by component(::Turret)`. Component constructors
+take `(HardwareAccess, Boolean)` and run only during FTC INIT in declaration
+order, using the current hardware and a snapshot of the configuration. Each
+opmode gets fresh component objects and FSM state. Read components through
+the active instance. Early and idle reads fail without constructing anything.
 
-Components resolve devices through protected component-scoped `HardwareAccess`.
-Declare built-in `Motor`, `Servo`, and `CrServo` wrappers as persistent fields.
-They bind SDK handles and run their configuration blocks before `onAttach` at
-every enabled INIT. `onAttach` configures hardware and refreshes current
-measurements without implicitly zeroing encoders.
-`onInitialize` runs once after the first successful enabled attachment, allowing
-physical setup to wait for the first opmode; disabled sessions defer it.
-`onStart` runs at PLAY. `onDetach` releases per-run handles/tasks while retaining
-calibration and logical state. The scope clears built-in wrappers' handles and
-command caches after `onDetach`. Managed lookups use SDK interfaces, and direct
-handles expire at detach and only work on the attachment thread. Low-level raw
-HardwareMap integrations must drop all references at detach. Disabled
-components never query hardware and must
-remain safe to call. Reset cancels running/queued actions and detaches all
-attached components, including disabled ones. Attempt every cleanup and preserve
-later failures as suppressed. Partial attachment failure rolls back acquired
-resources and allows retry with the same component objects.
+The KSP processor generates an FTC `@OpModeRegistrar` beside the visible
+top-level season robot object in the consuming module. This loads the singleton
+when opmodes are registered. Opmode constructors can pass `alliance` directly.
+A fresh `RobotSession` owns each run's FTC opmode reference and alliance.
+`session.opMode` exposes its telemetry, gamepads, timing, and other FTC data.
+The viewer and recordings derive the opmode name from its class's simple name.
+`startOpMode(...)` derives hardware access from the opmode's map and constructs
+the instance at each FTC INIT. Robot and session state follow the framework's
+INIT/PLAY phase, with IDLE after reset. `start()` signals PLAY for bare FTC
+opmodes. Hardwareless tests supply a lightweight FTC opmode stub to the
+protected `startOpMode` seam.
+
+Components resolve devices through their constructor's `HardwareAccess`. Built-in
+`Motor`, `Servo`, and `CrServo` wrappers look up their SDK device and apply
+configuration when constructed. Disabled components receive empty hardware
+access, never query hardware, and must remain safe to call. Do not retain
+instances, hardware handles, sessions, or opmodes beyond the run. Reset cancels
+running and queued actions, calls `release()` on every component, including
+disabled ones, and discards the instance. Attempt every cleanup and preserve
+later failures as suppressed. If construction fails, release components already
+registered for the run.
 
 `RobotOpMode` ticks components once per loop, clears bulk caches before
-attachment/loops, and guarantees cleanup after user hook failures. `Teleop`
-owns per-opmode inputs, configures them through `driverBindings` and
-`operatorBindings` during INIT, and polls them before the component tick at PLAY.
-Consumers override the public lifecycle hooks, not FTC methods.
+initialization and loops, and guarantees cleanup after user hook failures.
+`Teleop` owns per-opmode inputs, configures them through `driverBindings`
+and `operatorBindings` during INIT, and polls them before the component tick
+at PLAY. Consumers override the public lifecycle hooks, not FTC methods.
 Bare FTC opmodes must call startOpMode/start/reset and manage inputs/caches
 themselves.
-There is no background hardware polling between opmodes; movement while idle is
-observed when attachment refreshes sensors. Persistence lasts for this robot
-singleton, not across an app restart, power loss, or code reload.
 
 `StatefulComponent` owns a protected enum FSM. Keep transitions behind component
 methods. FSM callback registration and `changeState` share the

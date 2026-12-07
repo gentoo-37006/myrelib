@@ -2,9 +2,10 @@ package org.firstinspires.ftc.teamcode.component
 
 import gentoo.myrelib.component.FSM
 import gentoo.myrelib.component.StatefulComponent
+import gentoo.myrelib.hardware.HardwareAccess
 import gentoo.myrelib.hardware.Servo
 
-class Claw : StatefulComponent<Claw.State>() {
+class Claw(hardware: HardwareAccess, disabled: Boolean) : StatefulComponent<Claw.State>(hardware, disabled) {
     enum class State { CLOSED, OPEN }
 
     private val servo = Servo(hardware, HARDWARE_NAME)
@@ -30,7 +31,7 @@ class Claw : StatefulComponent<Claw.State>() {
         }
     }
 
-    override fun onDetach() {
+    override fun release() {
         if(!disabled) applyState()
     }
 

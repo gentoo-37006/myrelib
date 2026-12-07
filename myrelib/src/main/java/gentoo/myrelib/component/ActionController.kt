@@ -7,26 +7,21 @@ import gentoo.myrelib.action.ActionType
 import gentoo.myrelib.action.BlockedBehavior
 import gentoo.myrelib.action.ConflictBehavior
 import gentoo.myrelib.action.InterruptedBehavior
-import gentoo.myrelib.component.Component
 import gentoo.myrelib.hardware.HardwareAccess
 
 class ActionController : Component {
-    constructor() : super()
     constructor(hardware: HardwareAccess = HardwareAccess.empty(), disabled: Boolean) : super(hardware, disabled)
 
-    private var sessionGeneration = 0L
+    private var released = false
 
-    override fun onAttach() { sessionGeneration++ }
-
-    override fun onDetach() {
-        try { removeAll() }
-        finally { sessionGeneration++ }
+    override fun release() {
+        released = true
+        removeAll()
     }
 
     private data class ManagedAction(
         val type: ActionType,
         val instance: ActionInstance,
-        val generation: Long,
         val requirements: Set<Any> = instance.requires.toSet(),
         val priority: ActionPriority = instance.priority,
         val interruptedBehavior: InterruptedBehavior = instance.interruptedBehavior,
@@ -140,7 +135,7 @@ class ActionController : Component {
 
     internal fun submit(action: ActionType, factory: () -> ActionInstance) {
         if(
-            disabled || removingAll ||
+            disabled || released || removingAll ||
             running.containsKey(action) ||
             staged.containsKey(action) ||
             terminating.contains(action)
@@ -148,13 +143,12 @@ class ActionController : Component {
             return
         }
 
-        val generation = sessionGeneration
         val instance = factory()
-        schedule(ManagedAction(action, instance, generation))
+        schedule(ManagedAction(action, instance))
     }
 
     private fun schedule(incoming: ManagedAction) {
-        if(disabled || removingAll || incoming.generation != sessionGeneration) return
+        if(disabled || released || removingAll) return
         val conflicts = conflictsWith(incoming)
         if(conflicts.isEmpty()) {
             startNow(incoming)
@@ -225,7 +219,7 @@ class ActionController : Component {
         }
 
     private fun startNow(action: ManagedAction) {
-        if(disabled || removingAll || action.generation != sessionGeneration) return
+        if(disabled || released || removingAll) return
         running[action.type] = action
         action.instance.doStart()
     }
@@ -235,7 +229,7 @@ class ActionController : Component {
     }
 
     private fun promoteStaged() {
-        if(disabled || removingAll || overrideDepth > 0 || promoting || staged.isEmpty()) return
+        if(disabled || released || removingAll || overrideDepth > 0 || promoting || staged.isEmpty()) return
         promoting = true
         try {
             // A fixed priority order prevents submission timing from giving a

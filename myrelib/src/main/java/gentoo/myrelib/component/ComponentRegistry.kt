@@ -1,22 +1,20 @@
 package gentoo.myrelib.component
 
-import gentoo.myrelib.hardware.HardwareAccess
 import gentoo.myrelib.util.cleanupAll
 
-/** The ordered registry of components owned by one robot. */
-class ComponentRegistry internal constructor(private val afterTick: () -> Unit) {
-    constructor() : this({})
+/** The ordered registry of components owned by one opmode's robot instance. */
+class ComponentRegistry internal constructor(private val owner: Thread?, private val afterTick: () -> Unit) {
+    constructor() : this(null, {})
 
     private val components = ComponentMap()
-    private var sealed = false
-    private var owner: Thread? = null
+    private var released = false
 
     /**
      * Registers a component under its configuration key and returns the same
      * concrete reference. A key can be registered only once per robot.
      */
     fun <T : Component> register(name: String, component: T): T {
-        check(!sealed) { "Declare robot components before the first session" }
+        check(!released) { "Cannot register a component after release" }
         check(name !in components) { "Component '$name' is already registered" }
         components[name] = component
         return component
@@ -26,42 +24,31 @@ class ComponentRegistry internal constructor(private val afterTick: () -> Unit) 
     operator fun get(name: String): Component = components[name]
         ?: throw IllegalStateException("Component '$name' is not registered")
 
-    internal fun attach(hardware: HardwareAccess, config: ComponentConfig.Instance) {
-        check(owner == null) { "Components are already attached" }
-        sealed = true
-        owner = Thread.currentThread()
-        for((name, component) in components.entries) {
-            component.attach(hardware, config.isDisabled(name))
-        }
-    }
-
-    internal fun start() {
+    /** Releases all components in order, including those disabled for the run. */
+    fun release() {
+        if(released) return
         checkThread()
-        components.values.forEach { it.startSession() }
-    }
-
-    internal fun detach() {
-        if(owner == null) return
-        checkThread()
-        try { cleanupAll(*components.values.map { component -> { component.detach() } }.toTypedArray()) }
-        finally { owner = null }
-    }
-
-    private fun checkThread() {
-        check(owner == null || owner === Thread.currentThread()) { "Components may only run on the opmode thread" }
+        released = true
+        cleanupAll(*components.values.map { component -> { component.release() } }.toTypedArray())
     }
 
     fun tick() {
         tickComponents()
-        afterTick()
+        if(!released) afterTick()
     }
 
     internal fun tickComponents() {
+        if(released) return
         checkThread()
         for(component in components.values) {
+            if(released) return
             if(!component.disabled) {
                 component.tick()
             }
         }
+    }
+
+    private fun checkThread() {
+        check(owner == null || owner === Thread.currentThread()) { "Components may only run on the opmode thread" }
     }
 }
