@@ -1,8 +1,9 @@
 package gentoo.myrelib.hardware
 
 import com.qualcomm.robotcore.hardware.DcMotor
-import com.qualcomm.robotcore.hardware.DcMotorEx
+import com.qualcomm.robotcore.hardware.DcMotorImplEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit
 import kotlin.math.abs
 
 class Motor(hardware: HardwareAccess, name: String) {
@@ -13,20 +14,21 @@ class Motor(hardware: HardwareAccess, name: String) {
         config()
     }
 
-    private val motor: DcMotorEx? = hardware.get(name)
+    private val motor: DcMotorImplEx? = hardware.get(name)
 
-    /** null until this wrapper has commanded the device in its current direction */
-    private var lastPower: Double? = null
-    private val powerThreshold: Double = HardwareDefaults.POWER_WRITE_THRESHOLD
+    /** Null until the first write in the current direction. */
+    private var lastWrittenPower: Double? = null
+    private val powerThreshold: Double = POWER_WRITE_THRESHOLD
 
-    var power: Double
-        get() = lastPower ?: 0.0
+    /** The latest requested power, including requests below the hardware write threshold. */
+    var power: Double = 0.0
         set(power) {
             if(power.isNaN()) return
-            val last = lastPower
+            field = power
+            val last = lastWrittenPower
             if(last == null || abs(power - last) > powerThreshold || (power == 0.0 && last != 0.0)) {
                 motor?.power = power
-                lastPower = power
+                lastWrittenPower = power
             }
         }
 
@@ -39,7 +41,7 @@ class Motor(hardware: HardwareAccess, name: String) {
         set(value) {
             if(direction != value) {
                 motor?.direction = value
-                lastPower = null
+                lastWrittenPower = null
             }
         }
 
@@ -54,4 +56,6 @@ class Motor(hardware: HardwareAccess, name: String) {
         set(value) {
             motor?.zeroPowerBehavior = value
         }
+
+    val current: Double get() = motor?.getCurrent(CurrentUnit.AMPS) ?: 0.0
 }

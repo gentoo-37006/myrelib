@@ -5,16 +5,16 @@ import gentoo.myrelib.action.Action
 import gentoo.myrelib.action.actionType
 import gentoo.myrelib.robot.LifecycleRobot
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 
 private object BindingActions {
-    val HELD by actionType { object : Action() {
-        override fun canContinue() = true
-    } }
+    val HELD by actionType {
+        object : Action() {
+            override fun canContinue() = true
+        }
+    }
 }
 
 class InputBindingsTest {
@@ -55,7 +55,7 @@ class InputBindingsTest {
     fun `on change submits on press and removes on release without resubmitting while held`() {
         val inputs = InputBindings()
         var held = false
-        inputs.trigger { held }.onChange(BindingActions.HELD)
+        inputs.trigger { held }.whileTrue(BindingActions.HELD)
 
         inputs.poll()
         held = true
@@ -117,7 +117,7 @@ class InputBindingsTest {
     fun `ftc adapters read both supplied gamepads and live analog values`() {
         val first = Gamepad()
         val second = Gamepad()
-        val inputs = FtcInputBindings(first, second)
+        val inputs = FTCInputBindings(first, second)
         val events = mutableListOf<String>()
         inputs.driver.a.onTrue { events += "driver a" }
         inputs.operator.rightTrigger.onTrue { events += "operator trigger pressed" }
@@ -281,7 +281,8 @@ class InputBindingsTest {
         a.and(b).onChange(onTrue = { conjunction = true }, onFalse = { conjunction = false })
         a.or(b).onChange(onTrue = { disjunction = true }, onFalse = { disjunction = false })
 
-        val states = listOf(false to false, true to false, true to true, false to true, false to false)
+        val states =
+            listOf(false to false, true to false, true to true, false to true, false to false)
         for((left, right) in states) {
             first = left
             second = right

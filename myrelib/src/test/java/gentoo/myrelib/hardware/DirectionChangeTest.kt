@@ -39,6 +39,7 @@ class DirectionChangeTest {
 
         // A direction change also admits a command below the usual threshold.
         motor.direction = Direction.FORWARD
+        assertEquals(0.605, motor.power, 1e-9)
         motor.power = 0.605
         assertWrites(listOf(0.6, -0.6, 0.605), hardware.powers)
     }
@@ -87,6 +88,24 @@ class DirectionChangeTest {
         servo.direction = ServoDirection.FORWARD
         servo.position = 0.705
         assertWrites(listOf(0.7, 0.3, 0.705), hardware.positions)
+    }
+
+    @Test
+    fun `a slow position ramp crosses the servo threshold relative to the last write`() {
+        val hardware = ServoOutput()
+        val device = ServoImplEx(hardware.controller, 0, ServoConfigurationType())
+        val servo = Servo(directionTestScope(device), "device")
+        servo.position = 0.5
+
+        servo.position = 0.504
+        servo.position = 0.508
+        assertEquals(0.508, servo.position, 1e-9)
+        assertWrites(listOf(0.5), hardware.positions)
+
+        servo.position = 0.512
+        servo.position = 0.516
+        assertEquals(0.516, servo.position, 1e-9)
+        assertWrites(listOf(0.5, 0.512), hardware.positions)
     }
 
     @Test

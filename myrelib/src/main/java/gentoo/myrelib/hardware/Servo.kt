@@ -1,8 +1,7 @@
 package gentoo.myrelib.hardware
 
 import com.qualcomm.robotcore.hardware.Servo.Direction
-import com.qualcomm.robotcore.hardware.Servo as SdkServo
-import gentoo.myrelib.hardware.HardwareAccess
+import com.qualcomm.robotcore.hardware.ServoImplEx
 import kotlin.math.abs
 
 class Servo(hardware: HardwareAccess, name: String) {
@@ -13,20 +12,21 @@ class Servo(hardware: HardwareAccess, name: String) {
         config()
     }
 
-    private val servo: SdkServo? = hardware.get(name)
+    private val servo: ServoImplEx? = hardware.get(name)
 
-    /** null until the servo has been commanded in its current direction */
-    private var lastPosition: Double? = null
-    private val positionThreshold: Double = HardwareDefaults.POSITION_WRITE_THRESHOLD
+    /** Null until the first write in the current direction. */
+    private var lastWrittenPosition: Double? = null
+    private val positionThreshold: Double = POSITION_WRITE_THRESHOLD
 
-    var position: Double
-        get() = lastPosition ?: 0.0
+    /** The latest requested position, including requests below the hardware write threshold. */
+    var position: Double = 0.0
         set(position) {
             if(position.isNaN()) return
-            val last = lastPosition
+            field = position
+            val last = lastWrittenPosition
             if(last == null || abs(position - last) > positionThreshold) {
                 servo?.position = position
-                lastPosition = position
+                lastWrittenPosition = position
             }
         }
 
@@ -35,7 +35,7 @@ class Servo(hardware: HardwareAccess, name: String) {
         set(value) {
             if(direction != value) {
                 servo?.direction = value
-                lastPosition = null
+                lastWrittenPosition = null
             }
         }
 }

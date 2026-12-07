@@ -4,11 +4,6 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * Both wrappers skip writes that would not move the hardware much. `position`
- * and `power` read back the last value actually committed, so a skipped write
- * shows up as a stale reading.
- */
 class ServoTest {
     private fun servo() = Servo(testEmptyHardwareScope(), "unused")
 
@@ -50,27 +45,19 @@ class ServoTest {
     }
 
     @Test
-    fun `a later change smaller than the threshold is skipped`() {
+    fun `a small change still updates requested position`() {
         val servo = servo()
         servo.position = 0.5
         servo.position = 0.505
-        assertEquals(0.5, servo.position, 1e-9)
+        assertEquals(0.505, servo.position, 1e-9)
     }
 
     @Test
-    fun `a later change larger than the threshold is committed`() {
+    fun `position reports the requested value without hardware`() {
         val servo = servo()
         servo.position = 0.5
         servo.position = 0.9
         assertEquals(0.9, servo.position, 1e-9)
-    }
-
-    @Test
-    fun `small changes do not accumulate into a committed one`() {
-        val servo = servo()
-        servo.position = 0.5
-        repeat(10) { servo.position = 0.5 + it * 0.001 }
-        assertEquals(0.5, servo.position, 1e-9)
     }
 
     @Test
@@ -88,26 +75,26 @@ class CrServoTest {
     }
 
     @Test
-    fun `a change larger than the threshold is committed`() {
+    fun `power reports the requested value without hardware`() {
         val servo = crServo()
         servo.power = 0.5
         assertEquals(0.5, servo.power, 1e-9)
     }
 
     @Test
-    fun `a change smaller than the threshold is skipped`() {
+    fun `a small change still updates requested power`() {
         val servo = crServo()
         servo.power = 0.5
         servo.power = 0.505
-        assertEquals(0.5, servo.power, 1e-9)
+        assertEquals(0.505, servo.power, 1e-9)
     }
 
     @Test
-    fun `stopping always commits, however small the step`() {
+    fun `requesting a stop clears the cached power`() {
         val servo = crServo()
         servo.power = 0.5
         servo.power = 0.0
-        assertEquals("a stop must never be skipped", 0.0, servo.power, 1e-9)
+        assertEquals(0.0, servo.power, 1e-9)
     }
 
     @Test

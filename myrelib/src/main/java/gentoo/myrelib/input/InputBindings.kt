@@ -49,7 +49,7 @@ class Trigger internal constructor(
         owner.add(EdgeBinding(conditionFactory(), onRising = onTrue, onFalling = onFalse))
     }
 
-    fun onChange(action: ActionType): Trigger = onChange(
+    fun whileTrue(action: ActionType): Trigger = onChange(
         onTrue = { action.submit() },
         onFalse = { action.remove() },
     )

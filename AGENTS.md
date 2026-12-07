@@ -65,7 +65,11 @@ protected `startOpMode` seam.
 
 Components resolve devices through their constructor's `HardwareAccess`. Built-in
 `Motor`, `Servo`, and `CrServo` wrappers look up their SDK device and apply
-configuration when constructed. Disabled components receive empty hardware
+configuration when constructed. Command getters expose the latest requested
+value. Hardware writes compare that value with the last write, so a series of
+small requests sends an update once the total change exceeds the threshold.
+First commands and motor or continuous-servo stops bypass throttling when
+needed. Disabled components receive empty hardware
 access, never query hardware, and must remain safe to call. Do not retain
 instances, hardware handles, sessions, or opmodes beyond the run. Reset cancels
 running and queued actions, calls `release()` on every component, including

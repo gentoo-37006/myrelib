@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.hardware.Gamepad
 import kotlin.math.abs
 
 /** FTC gamepad adapters backed by one opmode-local [InputBindings] registry. */
-class FtcInputBindings(
+class FTCInputBindings(
     gamepad1: Gamepad,
     gamepad2: Gamepad,
 ) {

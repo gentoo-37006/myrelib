@@ -1,8 +1,7 @@
 package gentoo.myrelib.hardware
 
-import com.qualcomm.robotcore.hardware.CRServo as SdkCRServo
+import com.qualcomm.robotcore.hardware.CRServoImplEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction
-import gentoo.myrelib.hardware.HardwareAccess
 import kotlin.math.abs
 
 class CrServo(hardware: HardwareAccess, name: String) {
@@ -13,19 +12,21 @@ class CrServo(hardware: HardwareAccess, name: String) {
         config()
     }
 
-    private val servo: SdkCRServo? = hardware.get(name)
-    /** null until this wrapper has commanded the device in its current direction */
-    private var lastPower: Double? = null
-    private val powerThreshold: Double = HardwareDefaults.POWER_WRITE_THRESHOLD
+    private val servo: CRServoImplEx? = hardware.get(name)
 
-    var power: Double
-        get() = lastPower ?: 0.0
+    /** Null until the first write in the current direction. */
+    private var lastWrittenPower: Double? = null
+    private val powerThreshold: Double = POWER_WRITE_THRESHOLD
+
+    /** The latest requested power, including requests below the hardware write threshold. */
+    var power: Double = 0.0
         set(power) {
             if(power.isNaN()) return
-            val last = lastPower
+            field = power
+            val last = lastWrittenPower
             if(last == null || abs(power - last) > powerThreshold || (power == 0.0 && last != 0.0)) {
                 servo?.power = power
-                lastPower = power
+                lastWrittenPower = power
             }
         }
 
@@ -34,7 +35,7 @@ class CrServo(hardware: HardwareAccess, name: String) {
         set(value) {
             if(direction != value) {
                 servo?.direction = value
-                lastPower = null
+                lastWrittenPower = null
             }
         }
 }

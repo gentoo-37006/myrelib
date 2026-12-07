@@ -3,11 +3,6 @@ package gentoo.myrelib.hardware
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * [Motor] always writes the first command and stops; other writes require a
- * change larger than its threshold. `power` reads back the last value that
- * was actually committed, so a skipped write is visible as a stale reading.
- */
 class MotorTest {
     private fun motor() = Motor(testEmptyHardwareScope(), "unused")
 
@@ -17,36 +12,28 @@ class MotorTest {
     }
 
     @Test
-    fun `a change larger than the threshold is committed`() {
+    fun `power reports the requested value without hardware`() {
         val motor = motor()
         motor.power = 0.5
         assertEquals(0.5, motor.power, 1e-9)
     }
 
     @Test
-    fun `a change smaller than the threshold is skipped`() {
+    fun `a small change still updates requested power`() {
         val motor = motor()
         motor.power = 0.5
         motor.power = 0.505
-        assertEquals("too small a change to be worth a write", 0.5, motor.power, 1e-9)
+        assertEquals(0.505, motor.power, 1e-9)
     }
 
     @Test
-    fun `small changes do not accumulate into a committed one`() {
-        val motor = motor()
-        motor.power = 0.5
-        repeat(10) { motor.power = 0.5 + it * 0.001 }
-        assertEquals(0.5, motor.power, 1e-9)
-    }
-
-    @Test
-    fun `stopping always commits, however small the step`() {
+    fun `requesting a stop clears the cached power`() {
         val motor = motor()
         motor.power = 0.005
         assertEquals(0.005, motor.power, 1e-9)
 
         motor.power = 0.0
-        assertEquals("a stop must never be skipped", 0.0, motor.power, 1e-9)
+        assertEquals(0.0, motor.power, 1e-9)
     }
 
     @Test
@@ -62,7 +49,7 @@ class MotorTest {
         motor.power = -0.5
         assertEquals(-0.5, motor.power, 1e-9)
         motor.power = -0.505
-        assertEquals(-0.5, motor.power, 1e-9)
+        assertEquals(-0.505, motor.power, 1e-9)
         motor.power = 0.0
         assertEquals(0.0, motor.power, 1e-9)
     }

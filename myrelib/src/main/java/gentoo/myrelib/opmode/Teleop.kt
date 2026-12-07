@@ -1,6 +1,6 @@
 package gentoo.myrelib.opmode
 
-import gentoo.myrelib.input.FtcInputBindings
+import gentoo.myrelib.input.FTCInputBindings
 import gentoo.myrelib.input.GamepadTriggers
 import gentoo.myrelib.math.Pose
 import gentoo.myrelib.opmode.annotation.Teleop
@@ -15,14 +15,14 @@ import gentoo.myrelib.util.cleanupAll
 abstract class Teleop(
     final override val alliance: Alliance,
 ) : RobotOpMode(alliance) {
-    protected lateinit var inputs: FtcInputBindings
+    protected lateinit var inputs: FTCInputBindings
         private set
 
     protected abstract val startPose: Pair<Alliance, Pose>
 
     override fun initStartPre() {
         super.initStartPre()
-        inputs = FtcInputBindings(gamepad1, gamepad2)
+        inputs = FTCInputBindings(gamepad1, gamepad2)
         driverBindings(inputs.driver)
         operatorBindings(inputs.operator)
 

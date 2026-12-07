@@ -34,11 +34,33 @@ class InitialPowerCommandTest {
         motor.power = 0.005
         motor.power = 0.006
         assertEquals(listOf(0.005), hardware.writes)
-        assertEquals(0.005, motor.power, 1e-9)
+        assertEquals(0.006, motor.power, 1e-9)
 
         motor.power = 0.0
         assertEquals(listOf(0.005, 0.0), hardware.writes)
         assertEquals(0.0, hardware.device.power, 1e-9)
+    }
+
+    @Test
+    fun `a slow power ramp crosses the motor threshold relative to each write`() {
+        val hardware = RecordingMotor()
+        val motor = Motor(deviceScope(hardware.device), "device")
+        motor.power = 0.0
+
+        for(power in listOf(0.004, 0.008, 0.01)) {
+            motor.power = power
+            assertEquals(power, motor.power, 1e-9)
+            assertEquals(listOf(0.0), hardware.writes)
+        }
+
+        motor.power = 0.012
+        motor.power = 0.016
+        motor.power = 0.020
+        assertEquals(0.020, motor.power, 1e-9)
+        assertEquals(listOf(0.0, 0.012), hardware.writes)
+
+        motor.power = 0.024
+        assertEquals(listOf(0.0, 0.012, 0.024), hardware.writes)
     }
 
     @Test
@@ -62,12 +84,21 @@ class InitialPowerCommandTest {
         servo.power = -0.006
         assertEquals(1, hardware.positions.size)
         assertEquals(-0.005, hardware.device.power, 1e-9)
-        assertEquals(-0.005, servo.power, 1e-9)
+        assertEquals(-0.006, servo.power, 1e-9)
 
         servo.power = 0.0
         assertEquals(2, hardware.positions.size)
         assertEquals(0.5, hardware.positions.last(), 1e-9)
         assertEquals(0.0, hardware.device.power, 1e-9)
+
+        servo.power = -0.004
+        servo.power = -0.008
+        assertEquals(-0.008, servo.power, 1e-9)
+        assertEquals(2, hardware.positions.size)
+
+        servo.power = -0.012
+        assertEquals(3, hardware.positions.size)
+        assertEquals(-0.012, hardware.device.power, 1e-9)
     }
 
     @Test
