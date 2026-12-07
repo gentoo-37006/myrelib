@@ -1,17 +1,10 @@
 package gentoo.myrelib.hardware
 
 import com.qualcomm.robotcore.hardware.CRServoImplEx
-import com.qualcomm.robotcore.hardware.DcMotor
-import com.qualcomm.robotcore.hardware.DcMotorControllerEx
-import com.qualcomm.robotcore.hardware.DcMotorImplEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction
-import com.qualcomm.robotcore.hardware.HardwareDevice
-import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.ServoControllerEx
 import com.qualcomm.robotcore.hardware.ServoImplEx
-import com.qualcomm.robotcore.hardware.configuration.typecontainers.MotorConfigurationType
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.ServoConfigurationType
-import gentoo.myrelib.hardware.HardwareAccess
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -21,34 +14,34 @@ import com.qualcomm.robotcore.hardware.Servo.Direction as ServoDirection
 class DirectionChangeTest {
     @Test
     fun `motor resends power after changing direction`() {
-        val hardware = MotorOutput()
-        val motor = Motor(directionTestScope(hardware.device), "device")
+        val hardware = RecordingMotor()
+        val motor = Motor(testDeviceScope(hardware.device), "device")
         motor.power = 0.6
 
         motor.direction = Direction.REVERSE
-        assertWrites(listOf(0.6), hardware.powers)
+        assertWrites(listOf(0.6), hardware.writes)
         motor.power = Double.NaN
         motor.power = 0.6
 
-        assertWrites(listOf(0.6, -0.6), hardware.powers)
+        assertWrites(listOf(0.6, -0.6), hardware.writes)
 
         // Reassigning the same direction must retain normal write throttling.
         motor.direction = Direction.REVERSE
         motor.power = 0.605
-        assertWrites(listOf(0.6, -0.6), hardware.powers)
+        assertWrites(listOf(0.6, -0.6), hardware.writes)
 
         // A direction change also admits a command below the usual threshold.
         motor.direction = Direction.FORWARD
         assertEquals(0.605, motor.power, 1e-9)
         motor.power = 0.605
-        assertWrites(listOf(0.6, -0.6, 0.605), hardware.powers)
+        assertWrites(listOf(0.6, -0.6, 0.605), hardware.writes)
     }
 
     @Test
     fun `continuous servo resends power after changing direction`() {
         val hardware = ServoOutput()
         val device = CRServoImplEx(hardware.controller, 0, ServoConfigurationType())
-        val servo = CrServo(directionTestScope(device), "device")
+        val servo = CrServo(testDeviceScope(device), "device")
         servo.power = 0.6
 
         servo.direction = Direction.REVERSE
@@ -71,7 +64,7 @@ class DirectionChangeTest {
     fun `positional servo resends position after changing direction`() {
         val hardware = ServoOutput()
         val device = ServoImplEx(hardware.controller, 0, ServoConfigurationType())
-        val servo = Servo(directionTestScope(device), "device")
+        val servo = Servo(testDeviceScope(device), "device")
         servo.position = 0.7
 
         servo.direction = ServoDirection.REVERSE
@@ -94,7 +87,7 @@ class DirectionChangeTest {
     fun `a slow position ramp crosses the servo threshold relative to the last write`() {
         val hardware = ServoOutput()
         val device = ServoImplEx(hardware.controller, 0, ServoConfigurationType())
-        val servo = Servo(directionTestScope(device), "device")
+        val servo = Servo(testDeviceScope(device), "device")
         servo.position = 0.5
 
         servo.position = 0.504
@@ -133,34 +126,6 @@ class DirectionChangeTest {
 private fun assertWrites(expected: List<Double>, actual: List<Double>) {
     assertEquals("controller writes: $actual", expected.size, actual.size)
     expected.zip(actual).forEach { (wanted, received) -> assertEquals(wanted, received, 1e-9) }
-}
-
-private fun directionTestScope(device: HardwareDevice) = HardwareAccess.from(
-    object : HardwareMap(null, null) {
-        override fun <T : Any?> get(classOrInterface: Class<out T>, deviceName: String): T {
-            require(deviceName == "device")
-            return requireNotNull(classOrInterface.cast(device))
-        }
-    }
-)
-
-private class MotorOutput {
-    val powers = mutableListOf<Double>()
-    private val controller = Proxy.newProxyInstance(
-        DcMotorControllerEx::class.java.classLoader,
-        arrayOf(DcMotorControllerEx::class.java),
-    ) { _, method, args ->
-        when(method.name) {
-            "setMotorType" -> null
-            "getMotorMode" -> DcMotor.RunMode.RUN_WITHOUT_ENCODER
-            "setMotorPower" -> {
-                powers += args!![1] as Double
-                null
-            }
-            else -> error("Unexpected motor controller call: ${method.name}")
-        }
-    } as DcMotorControllerEx
-    val device = DcMotorImplEx(controller, 0, Direction.FORWARD, MotorConfigurationType())
 }
 
 private class ServoOutput {

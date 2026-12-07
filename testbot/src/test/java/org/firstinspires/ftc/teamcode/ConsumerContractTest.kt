@@ -136,7 +136,7 @@ class ConsumerContractTest {
             override val startPose = Alliance.BLUE to Pose()
 
             override fun driverBindings(gamepad: GamepadTriggers) {
-                gamepad.a.onChange(ClawActions.HOLD_OPEN)
+                gamepad.a.whileTrue(ClawActions.HOLD_OPEN)
             }
 
             override fun operatorBindings(gamepad: GamepadTriggers) {

@@ -1,9 +1,10 @@
 package org.firstinspires.ftc.teamcode
 
 import android.content.Context
-import com.qualcomm.robotcore.hardware.HardwareDevice
 import com.qualcomm.robotcore.hardware.HardwareMap
-import com.qualcomm.robotcore.hardware.Servo
+import com.qualcomm.robotcore.hardware.ServoControllerEx
+import com.qualcomm.robotcore.hardware.ServoImplEx
+import com.qualcomm.robotcore.hardware.configuration.typecontainers.ServoConfigurationType
 import gentoo.myrelib.hardware.HardwareAccess
 import org.firstinspires.ftc.teamcode.component.Claw
 import java.lang.reflect.Proxy
@@ -12,24 +13,21 @@ import java.lang.reflect.Proxy
 internal class FakeHardware(context: Context? = null) {
     val positions = mutableListOf<Double>()
 
-    private val servo = Proxy.newProxyInstance(
-        Servo::class.java.classLoader,
-        arrayOf(Servo::class.java)
-    ) { proxy, method, arguments ->
+    private val controller = Proxy.newProxyInstance(
+        ServoControllerEx::class.java.classLoader,
+        arrayOf(ServoControllerEx::class.java),
+    ) { _, method, arguments ->
         when(method.name) {
-            "setPosition" -> { positions.add(arguments!![0] as Double); null }
-            "getPosition" -> positions.lastOrNull() ?: 0.0
-            "getDirection" -> Servo.Direction.FORWARD
-            "getManufacturer" -> HardwareDevice.Manufacturer.Other
-            "getDeviceName" -> "Fake claw"
-            "getConnectionInfo" -> "JVM fixture"
-            "getVersion", "getPortNumber" -> 0
-            "hashCode" -> System.identityHashCode(proxy)
-            "equals" -> proxy === arguments!![0]
-            "toString" -> "Fake claw"
-            else -> null
+            "setServoType" -> null
+            "setServoPosition" -> {
+                positions += arguments!![1] as Double
+                null
+            }
+            "getServoPosition" -> positions.lastOrNull() ?: 0.0
+            else -> error("Unexpected servo controller call: ${method.name}")
         }
-    } as Servo
+    } as ServoControllerEx
+    private val servo = ServoImplEx(controller, 0, ServoConfigurationType())
 
     val map = object : HardwareMap(context, null) {
         override fun <T : Any?> getAll(type: Class<out T>): MutableList<T> = mutableListOf()

@@ -1,12 +1,8 @@
 package gentoo.myrelib.hardware
 
 import com.qualcomm.robotcore.hardware.CRServoImplEx
-import com.qualcomm.robotcore.hardware.DcMotorEx
-import com.qualcomm.robotcore.hardware.HardwareDevice
-import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.ServoControllerEx
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.ServoConfigurationType
-import gentoo.myrelib.hardware.HardwareAccess
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,8 +12,8 @@ import org.junit.Test
 class InitialPowerCommandTest {
     @Test
     fun `first motor stop reaches hardware with unknown prior power`() {
-        val hardware = RecordingMotor()
-        val motor = Motor(deviceScope(hardware.device), "device")
+        val hardware = RecordingMotor(initialPower = 0.6)
+        val motor = Motor(testDeviceScope(hardware.device), "device")
 
         motor.power = 0.0
         motor.power = 0.0
@@ -29,7 +25,7 @@ class InitialPowerCommandTest {
     @Test
     fun `motor commits a small first command then throttles changes and always stops`() {
         val hardware = RecordingMotor()
-        val motor = Motor(deviceScope(hardware.device), "device")
+        val motor = Motor(testDeviceScope(hardware.device), "device")
 
         motor.power = 0.005
         motor.power = 0.006
@@ -44,7 +40,7 @@ class InitialPowerCommandTest {
     @Test
     fun `a slow power ramp crosses the motor threshold relative to each write`() {
         val hardware = RecordingMotor()
-        val motor = Motor(deviceScope(hardware.device), "device")
+        val motor = Motor(testDeviceScope(hardware.device), "device")
         motor.power = 0.0
 
         for(power in listOf(0.004, 0.008, 0.01)) {
@@ -66,7 +62,7 @@ class InitialPowerCommandTest {
     @Test
     fun `first continuous servo stop reaches hardware with unknown prior power`() {
         val hardware = RecordingServo()
-        val servo = CrServo(deviceScope(hardware.device), "device") { power = 0.0 }
+        val servo = CrServo(testDeviceScope(hardware.device), "device") { power = 0.0 }
 
         servo.power = 0.0
 
@@ -78,7 +74,7 @@ class InitialPowerCommandTest {
     @Test
     fun `continuous servo commits a small first command then throttles changes and always stops`() {
         val hardware = RecordingServo()
-        val servo = CrServo(deviceScope(hardware.device), "device")
+        val servo = CrServo(testDeviceScope(hardware.device), "device")
 
         servo.power = -0.005
         servo.power = -0.006
@@ -105,8 +101,8 @@ class InitialPowerCommandTest {
     fun `NaN is ignored without consuming the first power command`() {
         val motorHardware = RecordingMotor()
         val servoHardware = RecordingServo()
-        val motor = Motor(deviceScope(motorHardware.device), "device")
-        val servo = CrServo(deviceScope(servoHardware.device), "device")
+        val motor = Motor(testDeviceScope(motorHardware.device), "device")
+        val servo = CrServo(testDeviceScope(servoHardware.device), "device")
 
         motor.power = Double.NaN
         servo.power = Double.NaN
@@ -118,34 +114,6 @@ class InitialPowerCommandTest {
         assertEquals(listOf(0.0), motorHardware.writes)
         assertEquals(listOf(0.5), servoHardware.positions)
     }
-}
-
-private fun deviceScope(device: HardwareDevice): HardwareAccess = HardwareAccess.from(
-    object : HardwareMap(null, null) {
-        override fun <T : Any?> get(classOrInterface: Class<out T>, deviceName: String): T {
-            require(deviceName == "device")
-            return requireNotNull(classOrInterface.cast(device))
-        }
-    }
-)
-
-private class RecordingMotor {
-    val writes = mutableListOf<Double>()
-    private var power = 0.6
-    val device = Proxy.newProxyInstance(
-        DcMotorEx::class.java.classLoader,
-        arrayOf(DcMotorEx::class.java),
-    ) { _, method, args ->
-        when(method.name) {
-            "setPower" -> {
-                power = args!![0] as Double
-                writes += power
-                null
-            }
-            "getPower" -> power
-            else -> error("Unexpected motor call: ${method.name}")
-        }
-    } as DcMotorEx
 }
 
 private class RecordingServo {

@@ -13,7 +13,7 @@ open class TestTeleOp(alliance: Alliance) : BasicTeleop(alliance) {
     override val startPose = Alliance.BLUE to Pose(0.0, 0.0)
 
     override fun driverBindings(gamepad: GamepadTriggers) {
-        gamepad.a.onChange(ClawActions.HOLD_OPEN)
+        gamepad.a.whileTrue(ClawActions.HOLD_OPEN)
     }
 
     override fun operatorBindings(gamepad: GamepadTriggers) = Unit
