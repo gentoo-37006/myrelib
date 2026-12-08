@@ -90,6 +90,14 @@ class FullPushTest(unittest.TestCase):
                 ["adb", "-s", "my-hub", "install", "-r", str(apk)], check=False, quiet=True,
             )
 
+    def test_sloth_push_over_adb_pairs_for_http_hot_loads(self):
+        with patch.multiple(yb, run_gradle_task=DEFAULT, pair_sloth_http=DEFAULT) as calls:
+            with redirect_stdout(io.StringIO()):
+                yb.adb_push("sloth", "192.168.43.1:5555", None)
+
+        calls["run_gradle_task"].assert_called_once_with("deploySloth", offline=True)
+        calls["pair_sloth_http"].assert_called_once_with("192.168.43.1:5555")
+
     def test_waits_for_install_confirmation_after_reconnect(self):
         status = {
             "namespace": yb.HUB_UPDATER_NAMESPACE,

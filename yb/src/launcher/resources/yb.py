@@ -717,7 +717,7 @@ def http_push_sloth(page, timeout=30):
         with open(os.path.join(SLOTH_KEYS_DIR, key_id), "rb") as source:
             key = source.read(65)
     except OSError:
-        return "this computer is not paired with the hub yet; run 'yb push full --adb' once"
+        return "this computer is not paired with the hub yet; this ADB push will pair it"
     if hashlib.sha256(key).hexdigest() != key_id:
         return "the saved pairing key is invalid; run 'yb push full --adb' to pair again"
     try:
@@ -1015,6 +1015,8 @@ def adb_push(deploy_type, serial, apk, launch_app=True):
     print(f"Starting {deploy_type} deployment...")
     if deploy_type == "sloth":
         run_gradle_task("deploySloth", offline=True)
+        # A full push over HTTP never pairs, so pair here; the next Sloth push can use HTTP.
+        pair_sloth_http(serial)
     else:
         # Android rejects a signing mismatch with -r and keeps the installed app.
         result = run_cmd([find_adb(), "-s", serial, "install", "-r", str(apk)], check=False, quiet=True)
@@ -1338,7 +1340,7 @@ def push_command(args):
             elif LAST_PAGE_PROBLEM:
                 print(f"yb could not reach the robot's web page ({LAST_PAGE_PROBLEM}). Using ADB...")
             else:
-                print("The robot app has no yb upload page. Using ADB...")
+                print("The robot app has no yb upload page, or the hub is not paired yet. Using ADB...")
 
         find_adb()
         used_adb = True

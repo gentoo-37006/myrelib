@@ -91,8 +91,11 @@ Use `./gradlew help --task ybPush` to list the options for a task.
 **Full Push** tries the Control Hub's built-in HTTP updater over Wi-Fi. It falls
 back to ADB if the updater is unavailable before uploading. Both paths require
 the installed app's signing key and leave the existing app installed if the
-signatures conflict. Use `./gradlew ybPush --type full --adb` to force ADB and
-pair this computer for Sloth HTTP hot loads.
+signatures conflict.
+
+**Sloth Push** sends the payload over HTTP once this computer is paired with the
+Control Hub. Pairing needs ADB, so the first Sloth push to a hub uses ADB and
+pairs; later ones use HTTP. Reinstalling the app from scratch removes the pairing.
 
 ## Publish a release
 
