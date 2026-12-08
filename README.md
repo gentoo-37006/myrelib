@@ -93,9 +93,9 @@ back to ADB if the updater is unavailable before uploading. Both paths require
 the installed app's signing key and leave the existing app installed if the
 signatures conflict.
 
-**Sloth Push** sends the payload over HTTP once this computer is paired with the
-Control Hub. Pairing needs ADB, so the first Sloth push to a hub uses ADB and
-pairs; later ones use HTTP. Reinstalling the app from scratch removes the pairing.
+**Sloth Push** sends the payload to the robot app over HTTP. It needs no pairing:
+anyone on the robot's Wi-Fi can push, so the Wi-Fi password is the only lock. It
+falls back to ADB if the robot app has no upload page yet; one full push adds it.
 
 ## Publish a release
 

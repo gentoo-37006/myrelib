@@ -80,23 +80,28 @@ class FullPushTest(unittest.TestCase):
         result = subprocess.CompletedProcess([], 1, "", "INSTALL_FAILED_UPDATE_INCOMPATIBLE")
         with patch.multiple(
             yb, find_adb=Mock(return_value="adb"), run_cmd=Mock(return_value=result),
-            launch_rc_app=DEFAULT, pair_sloth_http=DEFAULT,
+            launch_rc_app=DEFAULT,
         ) as calls:
             with self.assertRaises(SystemExit):
                 yb.adb_push("full", "my-hub", apk)
             calls["launch_rc_app"].assert_not_called()
-            calls["pair_sloth_http"].assert_not_called()
             yb.run_cmd.assert_called_once_with(
                 ["adb", "-s", "my-hub", "install", "-r", str(apk)], check=False, quiet=True,
             )
 
-    def test_sloth_push_over_adb_pairs_for_http_hot_loads(self):
-        with patch.multiple(yb, run_gradle_task=DEFAULT, pair_sloth_http=DEFAULT) as calls:
+    def test_sloth_push_uses_http_without_pairing_or_adb(self):
+        with self.push_environment() as calls, patch.multiple(
+            yb, robot_upload_page=Mock(return_value={"endpoint": "yb sloth upload", "version": 4}),
+            http_push_sloth=Mock(return_value=None),
+        ):
             with redirect_stdout(io.StringIO()):
-                yb.adb_push("sloth", "192.168.43.1:5555", None)
+                yb.push_command(argparse.Namespace(type="sloth", verbose=False, adb=False, usb=False, no_launch=False))
 
-        calls["run_gradle_task"].assert_called_once_with("deploySloth", offline=True)
-        calls["pair_sloth_http"].assert_called_once_with("192.168.43.1:5555")
+        calls["find_adb"].assert_not_called()
+        calls["adb_push"].assert_not_called()
+
+    def test_sloth_upload_asks_for_a_full_push_when_the_robot_app_is_older(self):
+        self.assertIn("full push", yb.http_push_sloth({"endpoint": "yb sloth upload", "version": 3}))
 
     def test_waits_for_install_confirmation_after_reconnect(self):
         status = {
