@@ -127,8 +127,9 @@ manager, and assets live in this library. Do not retain robot objects, Pedro
 paths, or callbacks in app-lifetime bridges. Do not put this library in Sloth's
 replacement packages; framework or asset changes need a full consumer APK push.
 The optional `/yb/sloth` receiver is separate from the viewer. Enable it only
-when Sloth is on the runtime classpath and YB has paired a key in the app's
-private files over ADB. Require a fresh signed challenge for every upload.
+when Sloth is on the runtime classpath. It has no pairing or signature: the
+robot's Wi-Fi password is the only lock. Check that each upload matches its
+SHA-256 and contains classes.dex before Sloth can see it.
 YB Full Push uses the Control Hub's built-in HTTP updater when available.
 ADB fallback is allowed before an HTTP upload starts. Cancel updater prompts
 and use in-place ADB installs so Full Push never uninstalls the app.

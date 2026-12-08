@@ -14,10 +14,8 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
-/** Makes paired uploads available in apps with Sloth. */
+/** Lets yb send Sloth payloads over the robot's Wi-Fi, in apps with Sloth. */
 object SlothUploadWebHandler {
     @JvmStatic
     @WebHandlerRegistrar
@@ -28,67 +26,31 @@ object SlothUploadWebHandler {
             return
         }
 
-        val keyFile = File(context.filesDir, "yb-sloth.key")
-        val directory = File(AppUtil.FIRST_FOLDER, "dairy/sloth")
-        var receiver: SlothUploadReceiver? = null
-        manager.register("/yb/sloth") { session ->
-            // A full push may pair the key just after the app's server starts.
-            val paired = synchronized(keyFile) {
-                receiver ?: readKey(keyFile)?.let { key -> SlothUploadReceiver(key, directory).also { receiver = it } }
-            }
-            paired?.respond(session) ?: NanoHTTPD.newFixedLengthResponse(Status.NOT_FOUND, "text/plain", "HTTP hot loads are not paired.")
-        }
-    }
-
-    private fun readKey(file: File): String? = try {
-        file.readText().trim().takeIf(HEX_DIGEST::matches)
-    } catch (_: IOException) {
-        null
+        val receiver = SlothUploadReceiver(File(AppUtil.FIRST_FOLDER, "dairy/sloth"))
+        manager.register("/yb/sloth") { session -> receiver.respond(session) }
     }
 }
 
 private val HEX_DIGEST = Regex("[0-9a-f]{64}")
 
-internal class SlothUploadReceiver(key: String, private val directory: File) {
-    private val signingKey = SecretKeySpec(key.toByteArray(Charsets.US_ASCII), "HmacSHA256")
-    private val keyId = sha256(signingKey.encoded)
+/** Anyone on the robot's Wi-Fi may upload; the Wi-Fi password is the only lock. */
+internal class SlothUploadReceiver(private val directory: File) {
     private val gson = Gson()
-    private var challenge = ""
-    private var issuedAt = 0L
 
     @Synchronized
     fun respond(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response = when (session.method) {
-        NanoHTTPD.Method.GET -> {
-            if (challenge.isEmpty() || expired()) {
-                challenge = UUID.randomUUID().toString()
-                issuedAt = System.nanoTime()
-            }
-            json(Status.OK, mapOf(
-                "endpoint" to "yb sloth upload", "version" to 3, "keyId" to keyId, "challenge" to challenge,
-            ))
-        }
+        NanoHTTPD.Method.GET -> json(Status.OK, mapOf("endpoint" to "yb sloth upload", "version" to 4))
         NanoHTTPD.Method.PUT -> receive(session)
-        else -> reject(Status.METHOD_NOT_ALLOWED, "Use GET to obtain a challenge or PUT to upload.").apply {
+        else -> reject(Status.METHOD_NOT_ALLOWED, "Use GET to check the page or PUT to upload.").apply {
             addHeader("Allow", "GET, PUT")
         }
     }
 
-    private fun expired() = System.nanoTime() - issuedAt >= 60_000_000_000L
-
     private fun receive(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         val digest = session.parameters["sha256"]?.singleOrNull()
-        val signature = session.headers["x-yb-signature"]
-        if (digest == null || !HEX_DIGEST.matches(digest) || signature == null ||
-            !HEX_DIGEST.matches(signature) || challenge.isEmpty() || expired()
-        ) return reject(Status.UNAUTHORIZED, "Obtain a fresh challenge and sign the upload with the paired key.")
-
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(signingKey)
-        val expected = hex(mac.doFinal("yb-sloth-v3\n$challenge\n$digest".toByteArray(Charsets.US_ASCII)))
-        if (!MessageDigest.isEqual(expected.toByteArray(Charsets.US_ASCII), signature.toByteArray(Charsets.US_ASCII))) {
-            return reject(Status.UNAUTHORIZED, "The upload signature is invalid.")
+        if (digest == null || !HEX_DIGEST.matches(digest)) {
+            return reject(Status.BAD_REQUEST, "Send the payload's SHA-256 as the sha256 parameter.")
         }
-        challenge = ""
 
         val length = session.headers["content-length"]?.toIntOrNull()
         if (length == null || length !in 1..MAX_BYTES) {

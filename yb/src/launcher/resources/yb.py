@@ -3,13 +3,11 @@
 import argparse
 import base64
 import hashlib
-import hmac
 import http.client
 import json
 import os
 import re
 import secrets
-import shlex
 import shutil
 import socket
 import struct
@@ -24,7 +22,6 @@ from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 CONFIG_PATH = os.path.expanduser("~/.ybconfig.json")
-SLOTH_KEYS_DIR = os.path.expanduser("~/.yb-sloth-keys")
 PROJECT_ROOT = os.path.realpath(os.environ.get("YB_PROJECT_ROOT", os.path.dirname(os.path.realpath(__file__))))
 ROBOT_IP = "192.168.43.1"
 ADB_PORT = "5555"
@@ -670,69 +667,21 @@ def robot_upload_page(timeout=4):
     return None
 
 
-def pair_sloth_http(serial):
-    """Provision or retrieve the hub's app-private key over the authorized ADB connection."""
-    script = (
-        "umask 077; mkdir -p files || exit 1; key=files/yb-sloth.key; "
-        'if [ ! -s "$key" ]; then '
-        'tmp=$(mktemp files/.yb-sloth.XXXXXX) || exit 1; '
-        'if cat >"$tmp"; then ln "$tmp" "$key" 2>/dev/null; fi; '
-        'rm -f "$tmp"; fi; cat "$key"'
-    )
-    try:
-        result = subprocess.run(
-            [find_adb(), "-s", serial, "shell", "-T", f"run-as {RC_PACKAGE} sh -c {shlex.quote(script)}"],
-            input=secrets.token_hex(32) + "\n", capture_output=True, text=True, timeout=10,
-        )
-        key = result.stdout.strip()
-        if result.returncode != 0 or not re.fullmatch(r"[0-9a-f]{64}", key):
-            print("Could not pair HTTP hot loads. Sloth can still use ADB.")
-            return
-
-        os.makedirs(SLOTH_KEYS_DIR, mode=0o700, exist_ok=True)
-        key_id = hashlib.sha256(key.encode("ascii")).hexdigest()
-        handle, path = tempfile.mkstemp(dir=SLOTH_KEYS_DIR)
-        try:
-            with os.fdopen(handle, "w", encoding="ascii") as target:
-                target.write(key)
-            os.replace(path, os.path.join(SLOTH_KEYS_DIR, key_id))
-        finally:
-            if os.path.exists(path):
-                os.unlink(path)
-    except (OSError, subprocess.TimeoutExpired):
-        print("Could not pair HTTP hot loads. Sloth can still use ADB.")
-        return
-    print("Paired HTTP hot loads with this Control Hub.")
-
-
 def http_push_sloth(page, timeout=30):
-    """Send the built Sloth payload with a one-time upload signature."""
-    key_id = page.get("keyId")
-    challenge = page.get("challenge")
-    if (page.get("version") != 3 or not isinstance(key_id, str)
-            or not re.fullmatch(r"[0-9a-f]{64}", key_id)
-            or not isinstance(challenge, str) or not re.fullmatch(r"[0-9a-f-]{36}", challenge)):
-        return "the robot app does not support paired HTTP hot loads"
-    try:
-        with open(os.path.join(SLOTH_KEYS_DIR, key_id), "rb") as source:
-            key = source.read(65)
-    except OSError:
-        return "this computer is not paired with the hub yet; this ADB push will pair it"
-    if hashlib.sha256(key).hexdigest() != key_id:
-        return "the saved pairing key is invalid; run 'yb push full --adb' to pair again"
+    """Send the built Sloth payload to the robot app's upload page."""
+    if page.get("version") != 4:
+        return "the robot app is from an older myrelib; run a full push to update it"
     try:
         with open(SLOTH_PAYLOAD, "rb") as source:
             payload = source.read()
     except OSError as error:
         return f"could not read {SLOTH_PAYLOAD} ({error.strerror or error})"
     digest = hashlib.sha256(payload).hexdigest()
-    message = f"yb-sloth-v3\n{challenge}\n{digest}".encode("ascii")
-    signature = hmac.new(key, message, hashlib.sha256).hexdigest()
     request = urllib.request.Request(
         f"{sloth_upload_url()}?sha256={digest}",
         data=payload,
         method="PUT",
-        headers={"Content-Type": "application/java-archive", "X-Yb-Signature": signature},
+        headers={"Content-Type": "application/java-archive"},
     )
     try:
         with robot_http_opener().open(request, timeout=timeout) as reply:
@@ -1015,8 +964,6 @@ def adb_push(deploy_type, serial, apk, launch_app=True):
     print(f"Starting {deploy_type} deployment...")
     if deploy_type == "sloth":
         run_gradle_task("deploySloth", offline=True)
-        # A full push over HTTP never pairs, so pair here; the next Sloth push can use HTTP.
-        pair_sloth_http(serial)
     else:
         # Android rejects a signing mismatch with -r and keeps the installed app.
         result = run_cmd([find_adb(), "-s", serial, "install", "-r", str(apk)], check=False, quiet=True)
@@ -1026,10 +973,9 @@ def adb_push(deploy_type, serial, apk, launch_app=True):
                 print(output or "ADB could not install the APK.")
             sys.exit(result.returncode)
 
-        # Restore the app's Wi-Fi access point before attempting to pair.
+        # An ADB install stops the app; start it again so its Wi-Fi comes back.
         if launch_app and not launch_rc_app(serial):
             sys.exit(1)
-        pair_sloth_http(serial)
 
     print(f"{deploy_type.capitalize()} push completed successfully.")
 
@@ -1340,7 +1286,7 @@ def push_command(args):
             elif LAST_PAGE_PROBLEM:
                 print(f"yb could not reach the robot's web page ({LAST_PAGE_PROBLEM}). Using ADB...")
             else:
-                print("The robot app has no yb upload page, or the hub is not paired yet. Using ADB...")
+                print("The robot app has no yb upload page; a full push adds it. Using ADB...")
 
         find_adb()
         used_adb = True
