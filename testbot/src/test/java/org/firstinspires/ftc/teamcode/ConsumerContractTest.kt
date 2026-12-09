@@ -318,8 +318,8 @@ class ConsumerContractTest {
     @Test
     fun `real KSP consumer follows abstract teleop bases for both alliances`() {
         val wrappers = listOf(
-            Triple(Blue_TestTeleOp::class.java, Alliance.BLUE, "Blue"),
-            Triple(Red_TestTeleOp::class.java, Alliance.RED, "Red"),
+            Triple(Blue_TestTeleOp::class.java, Alliance.BLUE, "!Blue"),
+            Triple(Red_TestTeleOp::class.java, Alliance.RED, "!Red"),
         )
         for((wrapper, alliance, group) in wrappers) {
             assertEquals(TestTeleOp::class.java, wrapper.superclass)
@@ -343,13 +343,13 @@ class ConsumerContractTest {
             FrameworkSmokeAuton::class.java to listOf(Blue_FrameworkSmokeAuton::class.java, Red_FrameworkSmokeAuton::class.java),
         )
         for((auton, wrappers) in autons) {
-            for((wrapper, group) in wrappers.zip(listOf("Blue", "Red"))) {
+            for((wrapper, prefix) in wrappers.zip(listOf("Blue", "Red"))) {
                 assertEquals(auton, wrapper.superclass)
                 assertEquals(auton.packageName, wrapper.packageName)
                 assertNotNull(wrapper.getDeclaredConstructor())
                 val annotation = requireNotNull(wrapper.getAnnotation(Autonomous::class.java))
-                assertEquals(group, annotation.group)
-                assertEquals("${group}_Default", annotation.preselectTeleOp)
+                assertEquals("!$prefix", annotation.group)
+                assertEquals("${prefix}_Default", annotation.preselectTeleOp)
             }
         }
 

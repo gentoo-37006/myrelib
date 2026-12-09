@@ -148,10 +148,12 @@ Keep the built viewer out of the repository.
 
 `@Auton` and `@Teleop` mark base classes. The processor generates blue/red FTC
 wrappers for the first concrete, open subclass on each branch, in that
-subclass's own package. Auton wrappers preselect `Blue_Default` or `Red_Default`
-for TeleOp. Follow abstract classes between it and the annotated
-base. The annotated bases can come from a dependency, including myrelib's
-`opmode.Auton` and `opmode.Teleop`. The processor must not depend on a season
+subclass's own package. Set the generated groups to `!Blue` and `!Red` so they
+sort ahead of ordinary group names on the Driver Station. Auton wrappers
+preselect `Blue_Default` or `Red_Default` for TeleOp. Follow abstract classes
+between the concrete subclass and the annotated base. The annotated bases can
+come from a dependency, including myrelib's `opmode.Auton` and `opmode.Teleop`.
+The processor must not depend on a season
 project. Derive qualified names and alliance constants from class references
 when building the processor so its JVM runtime can run without Android AARs on
 its classpath.

@@ -171,7 +171,7 @@ private class AllianceOpModeProcessor(
                     writer.appendLine()
                 }
                 val preselect = if(kind == OpModeKind.AUTON) ", preselectTeleOp = \"${displayName}_Default\"" else ""
-                writer.appendLine("@${kind.ftcAnnotation}(group = \"$displayName\"$preselect)")
+                writer.appendLine("@${kind.ftcAnnotation}(group = \"!$displayName\"$preselect)")
                 writer.appendLine("class $generatedName : $qualifiedName($ALLIANCE_CLASS.$enumName)")
             }
         }

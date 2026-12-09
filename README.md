@@ -238,9 +238,11 @@ call `Robot.startOpMode(this, alliance = ...)`, `Robot.start()`, and
 The KSP processor follows abstract subclasses of myrelib's `Auton` or
 `Teleop`. On each branch it generates `Blue_<Class>` and `Red_<Class>` in the
 first concrete, `open` subclass's package. Give that subclass a single
-`Alliance` constructor parameter. Generated auton wrappers preselect
-`Blue_Default` or `Red_Default` for TeleOp. To mark your own opmode base, use
-`@Auton` or `@Teleop` from `gentoo.myrelib.opmode.annotation`.
+`Alliance` constructor parameter. The generated groups are `!Blue` and `!Red`
+so they sort ahead of groups like `Tuning` on the Driver Station. Generated
+auton wrappers preselect `Blue_Default` or `Red_Default` for TeleOp.
+To mark your own opmode base, use `@Auton` or `@Teleop` from
+`gentoo.myrelib.opmode.annotation`.
 
 ## Initialization and recording
 
