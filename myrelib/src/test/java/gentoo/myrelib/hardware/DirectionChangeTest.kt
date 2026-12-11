@@ -26,15 +26,16 @@ class DirectionChangeTest {
         assertWrites(listOf(0.6, -0.6), hardware.writes)
 
         // Reassigning the same direction must retain normal write throttling.
+        val nextPower = 0.6 + POWER_WRITE_THRESHOLD / 2
         motor.direction = Direction.REVERSE
-        motor.power = 0.605
+        motor.power = nextPower
         assertWrites(listOf(0.6, -0.6), hardware.writes)
 
         // A direction change also admits a command below the usual threshold.
         motor.direction = Direction.FORWARD
-        assertEquals(0.605, motor.power, 1e-9)
-        motor.power = 0.605
-        assertWrites(listOf(0.6, -0.6, 0.605), hardware.writes)
+        assertEquals(nextPower, motor.power, 1e-9)
+        motor.power = nextPower
+        assertWrites(listOf(0.6, -0.6, nextPower), hardware.writes)
     }
 
     @Test
@@ -51,13 +52,14 @@ class DirectionChangeTest {
 
         assertWrites(listOf(0.8, 0.2), hardware.positions)
 
+        val nextPower = 0.6 + POWER_WRITE_THRESHOLD / 2
         servo.direction = Direction.REVERSE
-        servo.power = 0.605
+        servo.power = nextPower
         assertWrites(listOf(0.8, 0.2), hardware.positions)
 
         servo.direction = Direction.FORWARD
-        servo.power = 0.605
-        assertWrites(listOf(0.8, 0.2, 0.8025), hardware.positions)
+        servo.power = nextPower
+        assertWrites(listOf(0.8, 0.2, 0.5 + nextPower / 2), hardware.positions)
     }
 
     @Test
@@ -74,13 +76,14 @@ class DirectionChangeTest {
 
         assertWrites(listOf(0.7, 0.3), hardware.positions)
 
+        val nextPosition = 0.7 + POSITION_WRITE_THRESHOLD / 2
         servo.direction = ServoDirection.REVERSE
-        servo.position = 0.705
+        servo.position = nextPosition
         assertWrites(listOf(0.7, 0.3), hardware.positions)
 
         servo.direction = ServoDirection.FORWARD
-        servo.position = 0.705
-        assertWrites(listOf(0.7, 0.3, 0.705), hardware.positions)
+        servo.position = nextPosition
+        assertWrites(listOf(0.7, 0.3, nextPosition), hardware.positions)
     }
 
     @Test
@@ -88,17 +91,19 @@ class DirectionChangeTest {
         val hardware = ServoOutput()
         val device = ServoImplEx(hardware.controller, 0, ServoConfigurationType())
         val servo = Servo(testDeviceScope(device), "device")
-        servo.position = 0.5
+        val start = 0.5
+        val step = POSITION_WRITE_THRESHOLD * 0.4
+        servo.position = start
 
-        servo.position = 0.504
-        servo.position = 0.508
-        assertEquals(0.508, servo.position, 1e-9)
-        assertWrites(listOf(0.5), hardware.positions)
+        servo.position = start + step
+        servo.position = start + 2 * step
+        assertEquals(start + 2 * step, servo.position, 1e-9)
+        assertWrites(listOf(start), hardware.positions)
 
-        servo.position = 0.512
-        servo.position = 0.516
-        assertEquals(0.516, servo.position, 1e-9)
-        assertWrites(listOf(0.5, 0.512), hardware.positions)
+        servo.position = start + 3 * step
+        servo.position = start + 4 * step
+        assertEquals(start + 4 * step, servo.position, 1e-9)
+        assertWrites(listOf(start, start + 3 * step), hardware.positions)
     }
 
     @Test

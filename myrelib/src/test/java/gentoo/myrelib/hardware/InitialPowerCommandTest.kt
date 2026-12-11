@@ -26,14 +26,16 @@ class InitialPowerCommandTest {
     fun `motor commits a small first command then throttles changes and always stops`() {
         val hardware = RecordingMotor()
         val motor = Motor(testDeviceScope(hardware.device), "device")
+        val initialPower = POWER_WRITE_THRESHOLD / 2
+        val requestedPower = POWER_WRITE_THRESHOLD * 0.75
 
-        motor.power = 0.005
-        motor.power = 0.006
-        assertEquals(listOf(0.005), hardware.writes)
-        assertEquals(0.006, motor.power, 1e-9)
+        motor.power = initialPower
+        motor.power = requestedPower
+        assertEquals(listOf(initialPower), hardware.writes)
+        assertEquals(requestedPower, motor.power, 1e-9)
 
         motor.power = 0.0
-        assertEquals(listOf(0.005, 0.0), hardware.writes)
+        assertEquals(listOf(initialPower, 0.0), hardware.writes)
         assertEquals(0.0, hardware.device.power, 1e-9)
     }
 
@@ -41,22 +43,23 @@ class InitialPowerCommandTest {
     fun `a slow power ramp crosses the motor threshold relative to each write`() {
         val hardware = RecordingMotor()
         val motor = Motor(testDeviceScope(hardware.device), "device")
+        val step = POWER_WRITE_THRESHOLD * 0.4
         motor.power = 0.0
 
-        for(power in listOf(0.004, 0.008, 0.01)) {
+        for(power in listOf(step, 2 * step, POWER_WRITE_THRESHOLD)) {
             motor.power = power
             assertEquals(power, motor.power, 1e-9)
             assertEquals(listOf(0.0), hardware.writes)
         }
 
-        motor.power = 0.012
-        motor.power = 0.016
-        motor.power = 0.020
-        assertEquals(0.020, motor.power, 1e-9)
-        assertEquals(listOf(0.0, 0.012), hardware.writes)
+        motor.power = 3 * step
+        motor.power = 4 * step
+        motor.power = 5 * step
+        assertEquals(5 * step, motor.power, 1e-9)
+        assertEquals(listOf(0.0, 3 * step), hardware.writes)
 
-        motor.power = 0.024
-        assertEquals(listOf(0.0, 0.012, 0.024), hardware.writes)
+        motor.power = 6 * step
+        assertEquals(listOf(0.0, 3 * step, 6 * step), hardware.writes)
     }
 
     @Test
@@ -75,26 +78,29 @@ class InitialPowerCommandTest {
     fun `continuous servo commits a small first command then throttles changes and always stops`() {
         val hardware = RecordingServo()
         val servo = CrServo(testDeviceScope(hardware.device), "device")
+        val initialPower = -POWER_WRITE_THRESHOLD / 2
+        val requestedPower = -POWER_WRITE_THRESHOLD * 0.75
 
-        servo.power = -0.005
-        servo.power = -0.006
+        servo.power = initialPower
+        servo.power = requestedPower
         assertEquals(1, hardware.positions.size)
-        assertEquals(-0.005, hardware.device.power, 1e-9)
-        assertEquals(-0.006, servo.power, 1e-9)
+        assertEquals(initialPower, hardware.device.power, 1e-9)
+        assertEquals(requestedPower, servo.power, 1e-9)
 
         servo.power = 0.0
         assertEquals(2, hardware.positions.size)
         assertEquals(0.5, hardware.positions.last(), 1e-9)
         assertEquals(0.0, hardware.device.power, 1e-9)
 
-        servo.power = -0.004
-        servo.power = -0.008
-        assertEquals(-0.008, servo.power, 1e-9)
+        servo.power = -POWER_WRITE_THRESHOLD / 2
+        servo.power = -POWER_WRITE_THRESHOLD
+        assertEquals(-POWER_WRITE_THRESHOLD, servo.power, 1e-9)
         assertEquals(2, hardware.positions.size)
 
-        servo.power = -0.012
+        val rampedPower = -POWER_WRITE_THRESHOLD * 1.5
+        servo.power = rampedPower
         assertEquals(3, hardware.positions.size)
-        assertEquals(-0.012, hardware.device.power, 1e-9)
+        assertEquals(rampedPower, hardware.device.power, 1e-9)
     }
 
     @Test
