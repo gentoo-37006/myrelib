@@ -16,13 +16,13 @@ class CoordinateConversionTest {
     @Test
     fun `toPedro shifts the origin from the field center to the corner`() {
         val pedro = Pose(0.0, 0.0, 0.0).toPedro()
-        assertEquals(72.0, pedro.x(), EPSILON)
-        assertEquals(72.0, pedro.y(), EPSILON)
+        assertEquals(HALF_FIELD_SIZE, pedro.x(), EPSILON)
+        assertEquals(HALF_FIELD_SIZE, pedro.y(), EPSILON)
     }
 
     @Test
     fun `toPose shifts the origin back to the field center`() {
-        val pose = PedroPose(72.0, 72.0, Math.toRadians(90.0)).toPose()
+        val pose = PedroPose(HALF_FIELD_SIZE, HALF_FIELD_SIZE, Math.toRadians(90.0)).toPose()
         assertEquals(0.0, pose.x, EPSILON)
         assertEquals(0.0, pose.y, EPSILON)
         assertAngleEquals(0.0, pose.theta)
@@ -65,12 +65,13 @@ class CoordinateConversionTest {
     }
 
     @Test
-    fun `a pedro pose stays inside the field for in-field myrelib poses`() {
-        // the field is 144 inches across, so pedro coordinates should land in [0, 144]
-        for(pose in listOf(Pose(-72.0, -72.0), Pose(72.0, 72.0), Pose(0.0, 0.0))) {
-            val pedro = pose.toPedro()
-            org.junit.Assert.assertTrue(pedro.x() in 0.0..144.0)
-            org.junit.Assert.assertTrue(pedro.y() in 0.0..144.0)
+    fun `myrelib field corners map to the Pedro field boundaries`() {
+        for(x in listOf(-HALF_FIELD_SIZE, HALF_FIELD_SIZE)) {
+            for(y in listOf(-HALF_FIELD_SIZE, HALF_FIELD_SIZE)) {
+                val pedro = Pose(x, y).toPedro()
+                assertEquals(if(x < 0) 0.0 else FIELD_SIZE, pedro.x(), EPSILON)
+                assertEquals(if(y < 0) 0.0 else FIELD_SIZE, pedro.y(), EPSILON)
+            }
         }
     }
 

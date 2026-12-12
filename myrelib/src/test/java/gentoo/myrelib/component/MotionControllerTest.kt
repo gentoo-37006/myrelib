@@ -12,13 +12,21 @@ import com.pedropathing.math.Vector2D
 import com.pedropathing.math.Velocity
 import com.pedropathing.paths.PathTracker
 import gentoo.myrelib.hardware.testHardwareScope
+import gentoo.myrelib.math.HALF_FIELD_SIZE
 import gentoo.myrelib.math.Pose
+import gentoo.myrelib.robot.LifecycleRobot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class MotionControllerTest {
+    @Before
+    fun resetRobotState() {
+        LifecycleRobot.reset()
+    }
+
     private class TestLocalizer : Localizer {
         private var current = MotionState.zero()
 
@@ -138,8 +146,8 @@ class MotionControllerTest {
         fixture.controller.setPose(pose)
 
         assertEquals(pose, fixture.controller.pose)
-        assertEquals(84.0, fixture.localizer.pose().x(), 1e-9)
-        assertEquals(64.0, fixture.localizer.pose().y(), 1e-9)
+        assertEquals(HALF_FIELD_SIZE + pose.x, fixture.localizer.pose().x(), 1e-9)
+        assertEquals(HALF_FIELD_SIZE + pose.y, fixture.localizer.pose().y(), 1e-9)
         assertEquals(Math.toRadians(60.0), fixture.localizer.pose().heading(), 1e-9)
     }
 
@@ -242,11 +250,13 @@ class MotionControllerTest {
     fun `hold delegates a converted pose to Pedro`() {
         val fixture = fixture()
 
-        fixture.controller.hold(Pose(3.0, 4.0, -90.0))
+        val target = Pose(3.0, 4.0, -90.0)
+
+        fixture.controller.hold(target)
         fixture.controller.tick()
 
-        assertEquals(75.0, fixture.algorithm.holdTarget!!.x(), 1e-9)
-        assertEquals(76.0, fixture.algorithm.holdTarget!!.y(), 1e-9)
+        assertEquals(HALF_FIELD_SIZE + target.x, fixture.algorithm.holdTarget!!.x(), 1e-9)
+        assertEquals(HALF_FIELD_SIZE + target.y, fixture.algorithm.holdTarget!!.y(), 1e-9)
         assertEquals(Math.PI, fixture.algorithm.holdTarget!!.heading(), 1e-9)
     }
 
