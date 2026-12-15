@@ -4,8 +4,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private class ConfigurableProperties {
-    val component = Unit
+private object ConfigurableProperties {
+    val component: MotionController get() = error("Configuration must not read the property")
 }
 
 private class MutableComponentConfig : ComponentConfig() {
@@ -25,17 +25,17 @@ class ComponentConfigTest {
         config.disabled = true
         val disabledSnapshot = config.instance()
 
-        assertFalse(enabledSnapshot.isDisabled(ConfigurableProperties::component.name))
-        assertTrue(disabledSnapshot.isDisabled(ConfigurableProperties::component.name))
+        assertFalse(enabledSnapshot.isDisabled(MotionController::class))
+        assertTrue(disabledSnapshot.isDisabled(MotionController::class))
     }
 
     @Test
     fun `disable all config disables unknown components`() {
-        assertTrue(ComponentConfig.disableAll().instance().isDisabled("missing"))
+        assertTrue(ComponentConfig.disableAll().instance().isDisabled(ActionController::class))
     }
 
     @Test
     fun `enable all config enables unknown components`() {
-        assertFalse(ComponentConfig.enableAll().instance().isDisabled("missing"))
+        assertFalse(ComponentConfig.enableAll().instance().isDisabled(ActionController::class))
     }
 }

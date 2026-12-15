@@ -21,13 +21,13 @@ robot, or configured devices. Results appear in
 
 ## Included setup
 
-- `robot/Robot.kt`: single robot object, a per-opmode robot instance, and
-  property-based configuration. `startOpModeForTest` uses the normal initialization seam
+- `robot/Robot.kt`: the robot singleton declares component factories and each
+  session owns fresh components. `startOpModeForTest` uses the normal initialization seam
   with a lightweight FTC opmode stub and an empty scope or fake hardware; pass
   `ComponentConfig.disableAll()` to
   disable every component.
 - `component/Claw.kt`: scoped servo access and an enum FSM with public transition
-  methods. Its logical state survives opmode transitions. The hold-open action
+  methods. Its logical state starts fresh at each INIT. The hold-open action
   explicitly closes on cancellation.
 - `action/ClawActions.kt`: parameterized one-shot commands and a cancellable
   hold-open action that claims the claw as a requirement.

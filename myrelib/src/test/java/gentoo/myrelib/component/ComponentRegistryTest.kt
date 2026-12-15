@@ -7,7 +7,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-private class FakeComponent(
+private open class FakeComponent(
     private val name: String,
     private val log: MutableList<String>,
     disabled: Boolean = false,
@@ -36,11 +36,11 @@ class ComponentRegistryTest {
     @Test
     fun `every enabled component is ticked, in order`() {
         val first = FakeComponent("first", log)
-        val second = FakeComponent("second", log)
+        val second = object : FakeComponent("second", log) {}
 
         val registry = ComponentRegistry()
-        registry.register("first", first)
-        registry.register("second", second)
+        registry.register(first)
+        registry.register(second)
         registry.tick()
 
         assertEquals(listOf("first", "second"), log)
@@ -49,11 +49,11 @@ class ComponentRegistryTest {
     @Test
     fun `a disabled component is not ticked`() {
         val enabled = FakeComponent("enabled", log)
-        val disabled = FakeComponent("disabled", log, disabled = true)
+        val disabled = object : FakeComponent("disabled", log, disabled = true) {}
 
         val registry = ComponentRegistry()
-        registry.register("enabled", enabled)
-        registry.register("disabled", disabled)
+        registry.register(enabled)
+        registry.register(disabled)
         registry.tick()
 
         assertEquals(listOf("enabled"), log)
@@ -64,31 +64,30 @@ class ComponentRegistryTest {
     fun `register keeps the concrete reference and adds it to the loop`() {
         val registry = ComponentRegistry()
         val component = FakeComponent("component", log)
-        val name = "component"
 
-        val registered = registry.register(name, component)
+        val registered = registry.register(component)
         registry.tick()
 
         assertEquals(component, registered)
-        assertEquals(component, registry[name])
+        assertEquals(component, registry[FakeComponent::class])
         assertEquals(1, component.ticks)
     }
 
     @Test
-    fun `a key cannot be registered twice`() {
+    fun `two instances of the same concrete class cannot register together`() {
         val registry = ComponentRegistry()
-        val name = "component"
-        registry.register(name, FakeComponent("first", log))
+        val first = registry.register(FakeComponent("first", log))
 
         assertThrows(IllegalStateException::class.java) {
-            registry.register(name, FakeComponent("second", log))
+            registry.register(FakeComponent("second", log))
         }
+        assertSame(first, registry[FakeComponent::class])
     }
 
     @Test
-    fun `looking up an unregistered key fails clearly`() {
+    fun `looking up an unregistered class fails clearly`() {
         val registry = ComponentRegistry()
-        assertThrows(IllegalStateException::class.java) { registry["missing"] }
+        assertThrows(IllegalStateException::class.java) { registry[FakeComponent::class] }
     }
 
     @Test
@@ -107,8 +106,8 @@ class ComponentRegistryTest {
         controller.submit(logging)
 
         ComponentRegistry().apply {
-            register("component", FakeComponent("component", log))
-            register("actions", controller)
+            register(FakeComponent("component", log))
+            register(controller)
         }.tick()
 
         assertEquals(listOf("action", "component"), log)
@@ -129,8 +128,8 @@ class ComponentRegistryTest {
         controller.submit(logging)
 
         ComponentRegistry().apply {
-            register("component", FakeComponent("component", log))
-            register("actions", controller)
+            register(FakeComponent("component", log))
+            register(controller)
         }.tick()
 
         assertEquals(listOf("component"), log)
@@ -139,7 +138,7 @@ class ComponentRegistryTest {
     @Test
     fun `a registry with no action controller is fine`() {
         ComponentRegistry().apply {
-            register("component", FakeComponent("component", log))
+            register(FakeComponent("component", log))
         }.tick()
         assertEquals(listOf("component"), log)
     }
@@ -153,10 +152,10 @@ class ComponentRegistryTest {
     @Test
     fun `releasing tears every component down once`() {
         val first = FakeComponent("first", log)
-        val second = FakeComponent("second", log)
+        val second = object : FakeComponent("second", log) {}
         val registry = ComponentRegistry().apply {
-            register("first", first)
-            register("second", second)
+            register(first)
+            register(second)
         }
 
         registry.release()
@@ -170,7 +169,7 @@ class ComponentRegistryTest {
         val disabled = FakeComponent("disabled", log, disabled = true)
 
         ComponentRegistry().apply {
-            register("disabled", disabled)
+            register(disabled)
         }.release()
 
         assertEquals(1, disabled.releases)
@@ -181,12 +180,12 @@ class ComponentRegistryTest {
         val firstFailure = IllegalStateException("first release failed")
         val laterFailure = AssertionError("disabled release failed")
         val first = FakeComponent("first", log, releaseFailure = firstFailure)
-        val disabled = FakeComponent("disabled", log, disabled = true, releaseFailure = laterFailure)
-        val last = FakeComponent("last", log)
+        val disabled = object : FakeComponent("disabled", log, disabled = true, releaseFailure = laterFailure) {}
+        val last = object : FakeComponent("last", log) {}
         val registry = ComponentRegistry().apply {
-            register("first", first)
-            register("disabled", disabled)
-            register("last", last)
+            register(first)
+            register(disabled)
+            register(last)
         }
 
         val failure = assertThrows(IllegalStateException::class.java) { registry.release() }
@@ -201,9 +200,9 @@ class ComponentRegistryTest {
     fun `rethrowing the same release failure does not abort remaining cleanup`() {
         val sharedFailure = IllegalStateException("shared hardware failure")
         val registry = ComponentRegistry().apply {
-            register("first", FakeComponent("first", log, releaseFailure = sharedFailure))
-            register("second", FakeComponent("second", log, releaseFailure = sharedFailure))
-            register("last", FakeComponent("last", log))
+            register(FakeComponent("first", log, releaseFailure = sharedFailure))
+            register(object : FakeComponent("second", log, releaseFailure = sharedFailure) {})
+            register(object : FakeComponent("last", log) {})
         }
 
         val failure = assertThrows(IllegalStateException::class.java) { registry.release() }
@@ -217,7 +216,7 @@ class ComponentRegistryTest {
     fun `a component that never ticked can still be released`() {
         val component = FakeComponent("component", log)
         ComponentRegistry().apply {
-            register("component", component)
+            register(component)
         }.release()
         assertEquals(0, component.ticks)
         assertEquals(1, component.releases)
@@ -232,10 +231,10 @@ class ComponentRegistryTest {
     fun `release during a tick prevents later components from ticking`() {
         val registry = ComponentRegistry()
         val later = FakeComponent("later", log)
-        registry.register("first", object : Component(disabled = false) {
+        registry.register(object : Component(disabled = false) {
             override fun tick() = registry.release()
         })
-        registry.register("later", later)
+        registry.register(later)
 
         registry.tick()
         registry.tick()
@@ -248,7 +247,7 @@ class ComponentRegistryTest {
     fun `ticking repeatedly keeps ticking each component once`() {
         val component = FakeComponent("component", log)
         val registry = ComponentRegistry().apply {
-            register("component", component)
+            register(component)
         }
 
         repeat(5) { registry.tick() }

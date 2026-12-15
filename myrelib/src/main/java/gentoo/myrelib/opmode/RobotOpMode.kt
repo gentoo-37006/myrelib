@@ -5,7 +5,7 @@ import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.robot.RobotSession
 import gentoo.myrelib.util.Alliance
 
-/** Opmode execution with a fresh robot instance constructed during INIT. */
+/** Opmode execution with a fresh set of components constructed during INIT. */
 abstract class RobotOpMode(
     open val alliance: Alliance?,
     private val robotConfig: ComponentConfig = BaseRobot.INSTANCE.config

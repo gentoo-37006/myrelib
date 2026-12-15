@@ -28,7 +28,7 @@ internal class HardwarelessOpMode : FTCOpMode() {
     override fun loop() = Unit
 }
 
-internal class LifecycleComponent(hardware: HardwareAccess, disabled: Boolean) : Component(hardware, disabled) {
+internal open class LifecycleComponent(hardware: HardwareAccess, disabled: Boolean) : Component(hardware, disabled) {
     var ticks = 0
     var releases = 0
     var calibrationOffset = 0
@@ -42,21 +42,9 @@ internal class LifecycleComponent(hardware: HardwareAccess, disabled: Boolean) :
     }
 }
 
-internal class LifecycleRobotInstance(
-    context: Context,
-    constructionFailure: Throwable? = null,
-    rollbackFailure: Throwable? = null,
-) : BaseRobotInstance(context) {
-    val component by component { hardware, disabled ->
-        LifecycleComponent(hardware, disabled).apply { releaseFailure = rollbackFailure }
-    }
-    val last by component { hardware, disabled ->
-        constructionFailure?.let { throw it }
-        LifecycleComponent(hardware, disabled)
-    }
-}
+internal class LastComponent(hardware: HardwareAccess, disabled: Boolean) : LifecycleComponent(hardware, disabled)
 
-internal object LifecycleRobot : BaseRobot<LifecycleRobotInstance>() {
+internal object LifecycleRobot : BaseRobot() {
     override val LENGTH = 16.0
     override val WIDTH = 16.0
     override val config = ComponentConfig.enableAll()
@@ -65,12 +53,18 @@ internal object LifecycleRobot : BaseRobot<LifecycleRobotInstance>() {
         private set
     var constructionFailure: Throwable? = null
     var rollbackFailure: Throwable? = null
-    override val robotFactory: RobotFactory<LifecycleRobotInstance> = { context ->
+    val component by component { hardware, disabled ->
         constructions++
-        LifecycleRobotInstance(context, constructionFailure, rollbackFailure)
+        LifecycleComponent(hardware, disabled).apply { releaseFailure = rollbackFailure }
     }
-    val component get() = instance.component
-    val last get() = instance.last
+    val last by component { hardware, disabled ->
+        constructionFailure?.let { throw it }
+        LastComponent(hardware, disabled)
+    }
+
+    fun declareSecondComponent() {
+        component(::LifecycleComponent)
+    }
 
     var recordingSetups = 0
     var recordingValue = 0
@@ -93,8 +87,7 @@ internal object LifecycleRobot : BaseRobot<LifecycleRobotInstance>() {
     ) = startOpMode(opMode, alliance, hardware, config, followerFactory)
 }
 
-internal object DuplicateRobot : BaseRobot<BaseRobotInstance>() {
-    override val robotFactory = ::BaseRobotInstance
+internal object DuplicateRobot : BaseRobot() {
     override val LENGTH = 16.0
     override val WIDTH = 16.0
     override val config = ComponentConfig.enableAll()
@@ -105,7 +98,7 @@ class BaseRobotTest {
     @get:Rule val temporary = TemporaryFolder()
     private val robot = LifecycleRobot
     private val noMotion = object : ComponentConfig() {
-        override fun componentBindings() = bind(LifecycleRobotInstance::motion to true)
+        override fun componentBindings() = bind(LifecycleRobot::motion to true)
     }
 
     @Before fun clearRobotState() { robot.reset() }
@@ -131,19 +124,35 @@ class BaseRobotTest {
         assertThrows(IllegalStateException::class.java) { robot.component }
         assertEquals(constructions, robot.constructions)
 
-        robot.initializeRobot(config = ComponentConfig.disableAll())
+        val firstSession = robot.initializeRobot(config = ComponentConfig.disableAll())
+        assertEquals(constructions + 1, robot.constructions)
         val first = robot.component
-        assertSame(first, robot.components["component"])
+        val firstActions = robot.actions
+        val firstMotion = robot.motion
+        assertSame(firstSession.components, robot.components)
+        assertSame(first, robot.components[LifecycleComponent::class])
         assertEquals(constructions + 1, robot.constructions)
         assertTrue(first.disabled)
         robot.reset()
         assertThrows(IllegalStateException::class.java) { robot.component }
+        assertThrows(IllegalStateException::class.java) { firstSession.components }
         assertEquals(1, first.releases)
 
         robot.initializeRobot()
         assertNotSame(first, robot.component)
+        assertNotSame(firstActions, robot.actions)
+        assertNotSame(firstMotion, robot.motion)
+        assertSame(robot.component, robot.session.components[LifecycleComponent::class])
         assertFalse(robot.component.disabled)
         assertEquals(constructions + 2, robot.constructions)
+    }
+
+    @Test fun `duplicate class declarations fail before any hardware is constructed`() {
+        val constructions = robot.constructions
+        assertThrows(IllegalStateException::class.java) { robot.declareSecondComponent() }
+        assertEquals(constructions, robot.constructions)
+        robot.initializeRobot()
+        assertSame(robot.component, robot.components[LifecycleComponent::class])
     }
 
     @Test fun `a second robot object in the same class loader is rejected`() {
@@ -206,7 +215,7 @@ class BaseRobotTest {
     @Test fun `each session snapshots configuration before creating components`() {
         var disabled = true
         val config = object : ComponentConfig() {
-            override fun componentBindings() = bind(LifecycleRobotInstance::component to disabled)
+            override fun componentBindings() = bind(LifecycleRobot::component to disabled)
         }
         robot.initializeRobot(config = config)
         val component = robot.component

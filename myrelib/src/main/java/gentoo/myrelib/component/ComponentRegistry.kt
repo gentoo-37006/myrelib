@@ -1,35 +1,35 @@
 package gentoo.myrelib.component
 
 import gentoo.myrelib.util.cleanupAll
+import kotlin.reflect.KClass
 
-/** The ordered registry of components owned by one opmode's robot instance. */
+/** The ordered registry of components owned by one opmode session. */
 class ComponentRegistry internal constructor(private val owner: Thread?, private val afterTick: () -> Unit) {
     constructor() : this(null, {})
 
-    private val components = ComponentMap()
+    private val components = mutableMapOf<KClass<out Component>, Component>()
+    private var ordered = emptyList<Component>()
     private var released = false
 
-    /**
-     * Registers a component under its configuration key and returns the same
-     * concrete reference. A key can be registered only once per robot.
-     */
-    fun <T : Component> register(name: String, component: T): T {
+    /** A session accepts one instance of each concrete component class. */
+    fun <T : Component> register(component: T): T {
         check(!released) { "Cannot register a component after release" }
-        check(name !in components) { "Component '$name' is already registered" }
-        components[name] = component
+        val type = component::class
+        check(type !in components) { "Component ${type.java.name} is already registered" }
+        components[type] = component
+        ordered = if(component is ActionController) listOf(component) + ordered else ordered + component
         return component
     }
 
-    /** Retrieves a registered component by its declaration name. */
-    operator fun get(name: String): Component = components[name]
-        ?: throw IllegalStateException("Component '$name' is not registered")
+    operator fun <T : Component> get(type: KClass<T>): T =
+        type.java.cast(components[type]) ?: error("Component ${type.java.name} is not registered")
 
     /** Releases all components in order, including those disabled for the run. */
     fun release() {
         if(released) return
         checkThread()
         released = true
-        cleanupAll(*components.values.map { component -> { component.release() } }.toTypedArray())
+        cleanupAll(*ordered.map { component -> { component.release() } }.toTypedArray())
     }
 
     fun tick() {
@@ -40,7 +40,7 @@ class ComponentRegistry internal constructor(private val owner: Thread?, private
     internal fun tickComponents() {
         if(released) return
         checkThread()
-        for(component in components.values) {
+        for(component in ordered) {
             if(released) return
             if(!component.disabled) {
                 component.tick()

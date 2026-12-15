@@ -148,16 +148,15 @@ and examples.
 
 ## Component lifetime
 
-The consumer supplies one `object Robot : BaseRobot<RobotInstance>()` and
-declares its components on a `BaseRobotInstance` subclass. myrelib's KSP
+Declare components directly on `object Robot : BaseRobot()`. myrelib's KSP
 processor generates an FTC `@OpModeRegistrar` beside a visible top-level robot
 object. The registrar loads the singleton during opmode registration, so
 `Teleop(alliance)` and `Auton(alliance, ...)` can use it. Projects without KSP
 can load the robot from their own FTC registrar.
 
-Each FTC INIT calls the robot's factory with the current hardware and a
-component configuration. Component construction takes place in declaration
-order. Hardware wrappers resolve the current SDK device when constructed.
+Loading the singleton registers the component factories. Each FTC INIT takes
+a snapshot of the configuration and calls those factories in declaration
+order with the current hardware. Hardware wrappers resolve the SDK device when constructed.
 Disabled components receive an empty hardware scope and must remain safe to call.
 
 ```kotlin
@@ -176,18 +175,13 @@ class Turret(hardware: HardwareAccess, disabled: Boolean) : Component(hardware, 
     }
 }
 
-class RobotInstance(context: Context) : BaseRobotInstance(context) {
+object Robot : BaseRobot() {
     val turret by component(::Turret)
-}
-
-object Robot : BaseRobot<RobotInstance>() {
-    override val robotFactory = ::RobotInstance
-    val turret get() = instance.turret
 
     override val WIDTH = 16.0
     override val LENGTH = 16.0
     override val config = object : ComponentConfig() {
-        override fun componentBindings() = bind(RobotInstance::motion to true)
+        override fun componentBindings() = bind(Robot::motion to true)
     }
     override val followerFactory: FollowerFactory = {
         error("Supply a Pedro follower before enabling motion")
@@ -195,12 +189,18 @@ object Robot : BaseRobot<RobotInstance>() {
 }
 ```
 
-Each run gets a fresh `RobotSession`. Use `Robot.session.alliance` for the
+Each run gets a fresh `RobotSession` with its own component registry. Declare
+each concrete class once. Two properties using `component(::Turret)` would
+fail at declaration time, even if their names differ. `Robot.components[Turret::class]`
+and `Robot.turret` return the same component. Reading
+components before construction finishes or after reset fails. Configuration
+accepts both `Robot::motion` and `MotionController::class` before INIT.
+Use `Robot.session.alliance` for the
 alliance and `Robot.session.opMode` for telemetry, gamepads, runtime, and other
-FTC data. Keep the robot instance, devices, and session scoped to that run.
+FTC data. Keep components, devices, and the session scoped to that run.
 
 Reset cancels running and queued actions, calls `release()` on every component,
-and discards the instance and its session. Ordinary component fields and FSM
+and discards the session. Ordinary component fields and FSM
 states start fresh on the next INIT. A failed INIT releases components that
 were registered before the failure. Cleanup attempts every component and
 preserves later failures as suppressed exceptions.
@@ -251,8 +251,8 @@ opmodes, set `override val config = ComponentConfig.disableAll()` on the season
 robot. A bare FTC opmode can pass `config = ComponentConfig.disableAll()` to
 `Robot.startOpMode(this, ...)` for its session.
 The robot uses the current FTC opmode's hardware map. The viewer and recordings
-use the opmode's class simple name. `startOpMode(...)` constructs one robot
-instance during each FTC INIT. `Robot.state` follows the framework opmode's
+use the opmode's class simple name. `startOpMode(...)` creates a session
+and its components during each FTC INIT. `Robot.state` follows the framework opmode's
 INIT/PLAY phase and reports IDLE when there is no active session. For bare FTC
 opmodes, `Robot.start()` signals PLAY. Desktop integrations can use the protected
 `startOpMode` overload with a lightweight FTC opmode stub and

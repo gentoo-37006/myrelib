@@ -42,14 +42,16 @@ hardware scoping, coordinates, persistence, configuration, and file protocols.
 Do not require a test per component or action, or pin changing season behavior.
 Regression tests should fail against the previous implementation.
 
-The framework has no season singleton. A consumer supplies one
-`BaseRobot<RobotInstance>` singleton and a `robotFactory` that constructs its
-`BaseRobotInstance` subclass from the supplied `Context`. Declare components
-on the instance with `val turret by component(::Turret)`. Component constructors
+The consumer supplies one `object Robot : BaseRobot()`. Declare components
+directly on it with `val turret by component(::Turret)`. The singleton registers
+factories once. Each `RobotSession` owns a fresh registry. Component constructors
 take `(HardwareAccess, Boolean)` and run only during FTC INIT in declaration
 order, using the current hardware and a snapshot of the configuration. Each
-opmode gets fresh component objects and FSM state. Read components through
-the active instance. Early and idle reads fail without constructing anything.
+opmode gets fresh component objects and FSM state. `Robot.turret` resolves
+through the active session. Early and idle reads fail without constructing
+anything. Each concrete component class can be declared and registered only
+once per robot session. Registry lookups use `Robot.components[Turret::class]`.
+Configuration accepts `Turret::class` or `Robot::turret` before INIT.
 
 The KSP processor generates an FTC `@OpModeRegistrar` beside the visible
 top-level season robot object in the consuming module. This loads the singleton
@@ -58,7 +60,7 @@ A fresh `RobotSession` owns each run's FTC opmode reference and alliance.
 `session.opMode` exposes its telemetry, gamepads, timing, and other FTC data.
 The viewer and recordings derive the opmode name from its class's simple name.
 `startOpMode(...)` derives hardware access from the opmode's map and constructs
-the instance at each FTC INIT. Robot and session state follow the framework's
+the components at each FTC INIT. Robot and session state follow the framework's
 INIT/PLAY phase, with IDLE after reset. `start()` signals PLAY for bare FTC
 opmodes. Hardwareless tests supply a lightweight FTC opmode stub to the
 protected `startOpMode` seam.
@@ -71,9 +73,9 @@ small requests sends an update once the total change exceeds the threshold.
 First commands and motor or continuous-servo stops bypass throttling when
 needed. Disabled components receive empty hardware
 access, never query hardware, and must remain safe to call. Do not retain
-instances, hardware handles, sessions, or opmodes beyond the run. Reset cancels
+components, hardware handles, sessions, or opmodes beyond the run. Reset cancels
 running and queued actions, calls `release()` on every component, including
-disabled ones, and discards the instance. Attempt every cleanup and preserve
+disabled ones, and discards the session. Attempt every cleanup and preserve
 later failures as suppressed. If construction fails, release components already
 registered for the run.
 
