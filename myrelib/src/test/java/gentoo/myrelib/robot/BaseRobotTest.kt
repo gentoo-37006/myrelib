@@ -28,11 +28,11 @@ internal class HardwarelessOpMode : FTCOpMode() {
     override fun loop() = Unit
 }
 
-internal open class LifecycleComponent(hardware: HardwareAccess, disabled: Boolean) : Component(hardware, disabled) {
+internal open class LifecycleComponent : Component() {
     var ticks = 0
     var releases = 0
     var calibrationOffset = 0
-    val measuredPosition = this.hardware.get<DcMotorEx>("turret")?.currentPosition ?: 0
+    val measuredPosition = hardware.get<DcMotorEx>("turret")?.currentPosition ?: 0
     var releaseFailure: Throwable? = null
 
     override fun tick() { ticks++ }
@@ -42,7 +42,7 @@ internal open class LifecycleComponent(hardware: HardwareAccess, disabled: Boole
     }
 }
 
-internal class LastComponent(hardware: HardwareAccess, disabled: Boolean) : LifecycleComponent(hardware, disabled)
+internal class LastComponent : LifecycleComponent()
 
 internal object LifecycleRobot : BaseRobot() {
     override val LENGTH = 16.0
@@ -53,13 +53,13 @@ internal object LifecycleRobot : BaseRobot() {
         private set
     var constructionFailure: Throwable? = null
     var rollbackFailure: Throwable? = null
-    val component by component { hardware, disabled ->
+    val component by component {
         constructions++
-        LifecycleComponent(hardware, disabled).apply { releaseFailure = rollbackFailure }
+        LifecycleComponent().apply { releaseFailure = rollbackFailure }
     }
-    val last by component { hardware, disabled ->
+    val last by component {
         constructionFailure?.let { throw it }
-        LastComponent(hardware, disabled)
+        LastComponent()
     }
 
     fun declareSecondComponent() {
@@ -184,6 +184,17 @@ class BaseRobotTest {
         assertFalse(RobotTelemetryBridge.snapshot().active)
     }
 
+    @Test fun `disabled constructors cannot access the hardware map during property initialization`() {
+        val hardware = HardwareAccess.from(object : HardwareMap(null, null) {
+            override fun <T : Any?> get(classOrInterface: Class<out T>, deviceName: String): T =
+                error("Disabled component queried $deviceName")
+        })
+        robot.initializeRobot(hardware = hardware, config = ComponentConfig.disableAll())
+        assertTrue(robot.component.disabled)
+        assertEquals(0, robot.component.measuredPosition)
+        assertThrows(IllegalStateException::class.java) { LastComponent() }
+    }
+
     @Test fun `new components read their own measurements and start with fresh logical state`() {
         var encoder = 165
         val motor = Proxy.newProxyInstance(DcMotorEx::class.java.classLoader, arrayOf(DcMotorEx::class.java)) { _, method, _ ->
@@ -196,6 +207,7 @@ class BaseRobotTest {
             override fun <T : Any?> get(classOrInterface: Class<out T>, deviceName: String): T = classOrInterface.cast(motor)!!
         })
         robot.initializeRobot(Alliance.BLUE, hardware, noMotion)
+        assertThrows(IllegalStateException::class.java) { LifecycleComponent() }
         val original = robot.component
         val autonSession = robot.session
         original.calibrationOffset = 100
@@ -344,6 +356,7 @@ class BaseRobotTest {
 
         val failure = assertThrows(IllegalStateException::class.java) { robot.initializeRobot(Alliance.BLUE) }
         assertSame(constructionFailure, failure)
+        assertThrows(IllegalStateException::class.java) { LifecycleComponent() }
         assertEquals(listOf(cleanupFailure), failure.suppressed.toList())
         assertFalse(robot.isInited)
         assertFalse(RobotTelemetryBridge.snapshot().active)

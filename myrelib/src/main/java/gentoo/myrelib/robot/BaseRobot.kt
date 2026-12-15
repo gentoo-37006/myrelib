@@ -92,6 +92,10 @@ abstract class BaseRobot {
     val motion by declareComponent(MotionController::class, ::MotionController)
 
     /** Register a constructor at declaration time and run it once per FTC INIT. */
+    protected inline fun <reified T : Component> component(noinline factory: () -> T) =
+        declareComponent(T::class) { hardware, _, disabled -> Component.construct(hardware, disabled, factory) }
+
+    /** Also accept components that explicitly declare their hardware and disabled parameters. */
     protected inline fun <reified T : Component> component(
         noinline factory: (HardwareAccess, Boolean) -> T
     ) = declareComponent(T::class) { hardware, _, disabled -> factory(hardware, disabled) }

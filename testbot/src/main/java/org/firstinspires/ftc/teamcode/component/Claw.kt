@@ -2,10 +2,9 @@ package org.firstinspires.ftc.teamcode.component
 
 import gentoo.myrelib.component.FSM
 import gentoo.myrelib.component.StatefulComponent
-import gentoo.myrelib.hardware.HardwareAccess
 import gentoo.myrelib.hardware.Servo
 
-class Claw(hardware: HardwareAccess, disabled: Boolean) : StatefulComponent<Claw.State>(hardware, disabled) {
+class Claw : StatefulComponent<Claw.State>() {
     enum class State { CLOSED, OPEN }
 
     private val servo = Servo(hardware, HARDWARE_NAME)

@@ -160,7 +160,7 @@ order with the current hardware. Hardware wrappers resolve the SDK device when c
 Disabled components receive an empty hardware scope and must remain safe to call.
 
 ```kotlin
-class Turret(hardware: HardwareAccess, disabled: Boolean) : Component(hardware, disabled) {
+class Turret : Component() {
     private val motor = Motor(hardware, "turret")
     var angleTicks = motor.position
         private set
@@ -188,6 +188,11 @@ object Robot : BaseRobot() {
     }
 }
 ```
+
+`Component()` and `StatefulComponent<State>()` supply protected `hardware` and
+public `disabled` before your property initializers run. Construct these classes
+through `component(::Turret)`. Calling `Turret()` directly outside its factory
+throws. Existing constructors that accept `(HardwareAccess, Boolean)` still work.
 
 Each run gets a fresh `RobotSession` with its own component registry. Declare
 each concrete class once. Two properties using `component(::Turret)` would

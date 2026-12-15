@@ -30,8 +30,6 @@ import org.firstinspires.ftc.teamcode.opmode.routines.Red_FrameworkSmokeAuton
 import org.firstinspires.ftc.teamcode.opmode.routines.Red_SmokeAuton
 import org.firstinspires.ftc.teamcode.opmode.routines.SmokeAuton
 import org.firstinspires.ftc.teamcode.opmode.routines.smokeSequence
-import org.firstinspires.ftc.teamcode.robot.Robot
-import org.firstinspires.ftc.teamcode.robot.RobotOpModeRegistrar
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before

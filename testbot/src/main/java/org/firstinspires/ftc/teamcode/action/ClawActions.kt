@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.action
 import gentoo.myrelib.action.Action
 import gentoo.myrelib.action.actionType
 import org.firstinspires.ftc.teamcode.component.Claw
-import org.firstinspires.ftc.teamcode.robot.Robot
+import org.firstinspires.ftc.teamcode.Robot
 
 object ClawActions {
     val SET_CLAW by actionType { state: Claw.State ->

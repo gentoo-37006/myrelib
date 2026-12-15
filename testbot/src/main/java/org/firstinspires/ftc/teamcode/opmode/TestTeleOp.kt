@@ -5,7 +5,7 @@ import gentoo.myrelib.math.Pose
 import gentoo.myrelib.opmode.Teleop
 import gentoo.myrelib.util.Alliance
 import org.firstinspires.ftc.teamcode.action.ClawActions
-import org.firstinspires.ftc.teamcode.robot.Robot
+import org.firstinspires.ftc.teamcode.Robot
 
 abstract class BasicTeleop(alliance: Alliance) : Teleop(alliance)
 

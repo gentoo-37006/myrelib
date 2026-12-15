@@ -4,7 +4,7 @@ import gentoo.myrelib.opmode.RobotOpMode
 import gentoo.myrelib.opmode.annotation.Auton
 import gentoo.myrelib.pathing.AutonSequence
 import gentoo.myrelib.util.Alliance
-import org.firstinspires.ftc.teamcode.robot.Robot
+import org.firstinspires.ftc.teamcode.Robot
 
 @Auton
 abstract class TestAuton(final override val alliance: Alliance) : RobotOpMode(alliance) {

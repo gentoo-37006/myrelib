@@ -44,8 +44,11 @@ Regression tests should fail against the previous implementation.
 
 The consumer supplies one `object Robot : BaseRobot()`. Declare components
 directly on it with `val turret by component(::Turret)`. The singleton registers
-factories once. Each `RobotSession` owns a fresh registry. Component constructors
-take `(HardwareAccess, Boolean)` and run only during FTC INIT in declaration
+factories once. Each `RobotSession` owns a fresh registry. Use `Component()` or
+`StatefulComponent<State>()` to consume the factory's thread-local hardware and
+disabled flag before subclass property initialization. Clear the context even
+on failure. Explicit `(HardwareAccess, Boolean)` constructors remain supported.
+Registered constructors run only during FTC INIT in declaration
 order, using the current hardware and a snapshot of the configuration. Each
 opmode gets fresh component objects and FSM state. `Robot.turret` resolves
 through the active session. Early and idle reads fail without constructing
@@ -65,7 +68,7 @@ INIT/PLAY phase, with IDLE after reset. `start()` signals PLAY for bare FTC
 opmodes. Hardwareless tests supply a lightweight FTC opmode stub to the
 protected `startOpMode` seam.
 
-Components resolve devices through their constructor's `HardwareAccess`. Built-in
+Components resolve devices through their protected `hardware` property. Built-in
 `Motor`, `Servo`, and `CrServo` wrappers look up their SDK device and apply
 configuration when constructed. Command getters expose the latest requested
 value. Hardware writes compare that value with the last write, so a series of
