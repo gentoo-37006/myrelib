@@ -53,12 +53,17 @@ class AutonSequence private constructor(
 
         fun wait(seconds: Double): Builder = apply { steps.add { Wait(seconds) } }
 
-        fun path(path: Path): Builder = apply {
+        fun path(path: Path): Builder = run(submitPath(path))
+
+        /** Interrupt this path after the given number of seconds and continue to the next step. */
+        fun path(path: Path, timeoutSeconds: Double): Builder = run(submitPath(path), timeoutSeconds)
+
+        private fun submitPath(path: Path): ActionSubmission {
             val alliancePath = if(inverted) path.mirrored() else path
             if(firstPath == null) firstPath = alliancePath
             val compiled = alliancePath.build()
             val callbacks = alliancePath.callbacks()
-            run(ActionSubmission(BuiltInActions.FOLLOW) { Follow(compiled, callbacks) })
+            return ActionSubmission(BuiltInActions.FOLLOW) { Follow(compiled, callbacks) }
         }
 
         fun run(action: ActionType): Builder = run(action())

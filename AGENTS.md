@@ -111,6 +111,8 @@ The action controller owns scheduling and ticks once per component loop.
 Action types are stable identities, each accepted submission creates a fresh
 action, and requirements/conflict policies belong to instances. Group actions
 must preserve cancellation, reentrant callbacks, and all-child cleanup.
+`AutonSequence.path(path, timeoutSeconds)` uses the scheduled Follow action's
+timeout. Interrupting that path stops the follower and lets the sequence advance.
 
 Initialization has one lifecycle path. Disabling every component is ordinary
 initialization with `ComponentConfig.disableAll()`, not a separate mode.

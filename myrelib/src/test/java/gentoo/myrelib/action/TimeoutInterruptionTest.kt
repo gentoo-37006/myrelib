@@ -68,6 +68,23 @@ class TimeoutInterruptionTest {
         assertFalse("Timed out Follow released its requirement but left Pedro following", robot.motion.following)
     }
 
+    @Test fun `path timeout stops motion and advances without timing out the next path`() {
+        robot.initializeWithFollower(Follower(LocalizerStub(), DriveStub(), AlgorithmStub()))
+        val path = Path(Linear(Pose(), Pose(10.0, 0.0)))
+        val sequence = AutonSequence.Factory(Alliance.BLUE).autonSequence(Alliance.BLUE)
+            .path(path, timeoutSeconds = 0.0)
+            .path(path)
+            .build()
+
+        sequence.start()
+        assertTrue(robot.motion.following)
+        robot.components.tick()
+        assertFalse(robot.motion.following)
+        repeat(3) { robot.components.tick() }
+        assertEquals(1, sequence.actionIndex)
+        assertTrue(robot.motion.following)
+    }
+
     @Test fun `coordinator timeout must cancel its submitted work`() {
         val work by actionType { object : Action() {} }
         val coordinator by actionType { RunAction(work()) }

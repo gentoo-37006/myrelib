@@ -255,6 +255,13 @@ auton wrappers preselect `Blue_Default` or `Red_Default` for TeleOp.
 To mark your own opmode base, use `@Auton` or `@Teleop` from
 `gentoo.myrelib.opmode.annotation`.
 
+## Autonomous path timeouts
+
+Use `.path(approach, timeoutSeconds = 2.5)` in an `AutonSequence` to limit
+that path to 2.5 seconds from the start of following. If it times out, the
+follower stops and the sequence advances. Each `.path(approach)` without a
+timeout still waits for normal completion.
+
 ## Initialization and recording
 
 There is one initialization path. To disable every component in framework
