@@ -11,8 +11,8 @@ import org.firstinspires.ftc.teamcode.component.Claw
 
 object RobotConfig : ComponentConfig() {
     override fun componentBindings() = bind(
-        Robot::motion to true,
-        Robot::claw to false
+        Robot::motion to false,
+        Robot::claw to true
     )
 }
 
@@ -38,6 +38,6 @@ object Robot : BaseRobot() {
         hardware: HardwareAccess = HardwareAccess.empty(),
         componentConfig: ComponentConfig = config
     ) {
-        startOpMode(opMode, alliance, hardware, componentConfig, followerFactory)
+        startOpMode(opMode, alliance, hardware, componentConfig)
     }
 }

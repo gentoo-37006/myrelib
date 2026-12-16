@@ -6,25 +6,20 @@ import com.pedropathing.follower.Follower
 import com.pedropathing.follower.ManualDrive
 import com.pedropathing.paths.Path
 import com.pedropathing.utils.Angle
-import com.qualcomm.robotcore.hardware.HardwareMap
-import gentoo.myrelib.hardware.HardwareAccess
-import gentoo.myrelib.robot.BaseRobot
-import gentoo.myrelib.network.FieldPath
 import gentoo.myrelib.math.Pose
 import gentoo.myrelib.math.toPedro
 import gentoo.myrelib.math.toPose
+import gentoo.myrelib.network.FieldPath
 import gentoo.myrelib.pathing.PathArcLength
+import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.PoseRepository
 import gentoo.myrelib.util.cleanupAll
 import kotlin.math.hypot
 import kotlin.math.sign
 
-open class MotionController(
-    hardware: HardwareAccess,
-    followerFactory: (HardwareMap) -> Follower,
-    disabled: Boolean,
-) : Component(hardware, disabled) {
-    private var follower: Follower? = this.hardware.hardwareMapOrNull?.let(followerFactory)
+open class MotionController : Component() {
+    private var follower: Follower? =
+        hardware.hardwareMap?.let { BaseRobot.INSTANCE.followerFactory(it) }
 
     private var segmentDistances: List<Double> = emptyList()
     private var pathArcLength: PathArcLength? = null

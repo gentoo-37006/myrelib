@@ -1,13 +1,13 @@
 package gentoo.myrelib.action
 
-import gentoo.myrelib.component.ActionController
+import gentoo.myrelib.component.testActionController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActionCallbackLifecycleTest {
-    private val controller = ActionController(disabled = false)
+    private val controller = testActionController()
     private val events = mutableListOf<String>()
 
     private fun recording(name: String, shouldContinue: () -> Boolean = { true }) = object : Action() {

@@ -1,6 +1,8 @@
 package gentoo.myrelib.robot
 
 import com.google.gson.JsonParser
+import com.pedropathing.follower.Follower
+import gentoo.myrelib.hardware.testHardwareScope
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.HardwareMap
 import gentoo.myrelib.action.Action
@@ -48,7 +50,25 @@ internal object LifecycleRobot : BaseRobot() {
     override val LENGTH = 16.0
     override val WIDTH = 16.0
     override val config = ComponentConfig.enableAll()
-    override val followerFactory: FollowerFactory = { error("Hardwareless test must not construct a follower") }
+    override var followerFactory: FollowerFactory = { error("Hardwareless test must not construct a follower") }
+        private set
+
+    fun initializeWithFollower(follower: Follower) {
+        val previous = followerFactory
+        val hardware = testHardwareScope()
+        followerFactory = { map ->
+            assertSame(hardware.hardwareMap, map)
+            follower
+        }
+        try {
+            initializeRobot(hardware = hardware, config = object : ComponentConfig() {
+                override fun componentBindings() = bind(LifecycleComponent::class to false, LastComponent::class to false)
+            })
+        } finally {
+            followerFactory = previous
+        }
+    }
+
     var constructions = 0
         private set
     var constructionFailure: Throwable? = null
@@ -82,9 +102,8 @@ internal object LifecycleRobot : BaseRobot() {
         alliance: Alliance? = null,
         hardware: HardwareAccess = HardwareAccess.empty(),
         config: ComponentConfig = this.config,
-        followerFactory: FollowerFactory = this.followerFactory,
         opMode: FTCOpMode = HardwarelessOpMode(),
-    ) = startOpMode(opMode, alliance, hardware, config, followerFactory)
+    ) = startOpMode(opMode, alliance, hardware, config)
 }
 
 internal object DuplicateRobot : BaseRobot() {
@@ -98,7 +117,7 @@ class BaseRobotTest {
     @get:Rule val temporary = TemporaryFolder()
     private val robot = LifecycleRobot
     private val noMotion = object : ComponentConfig() {
-        override fun componentBindings() = bind(LifecycleRobot::motion to true)
+        override fun componentBindings() = bind(LifecycleRobot::motion to false)
     }
 
     @Before fun clearRobotState() { robot.reset() }
@@ -225,13 +244,13 @@ class BaseRobotTest {
     }
 
     @Test fun `each session snapshots configuration before creating components`() {
-        var disabled = true
+        var enabled = false
         val config = object : ComponentConfig() {
-            override fun componentBindings() = bind(LifecycleRobot::component to disabled)
+            override fun componentBindings() = bind(LifecycleRobot::component to enabled)
         }
         robot.initializeRobot(config = config)
         val component = robot.component
-        disabled = false
+        enabled = true
         robot.components.tick()
         assertTrue(component.disabled)
         assertEquals(0, component.ticks)

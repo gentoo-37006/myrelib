@@ -11,18 +11,19 @@ import com.pedropathing.math.Pose as PedroPose
 import com.pedropathing.math.Vector2D
 import com.pedropathing.math.Velocity
 import com.pedropathing.paths.PathTracker
-import gentoo.myrelib.hardware.testHardwareScope
 import gentoo.myrelib.math.HALF_FIELD_SIZE
 import gentoo.myrelib.math.Pose
 import gentoo.myrelib.robot.LifecycleRobot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
 class MotionControllerTest {
     @Before
+    @After
     fun resetRobotState() {
         LifecycleRobot.reset()
     }
@@ -134,8 +135,8 @@ class MotionControllerTest {
         val drivetrain = TestDrivetrain()
         val algorithm = TestAlgorithm()
         val follower = Follower(localizer, drivetrain, algorithm)
-        val controller = MotionController(testHardwareScope(), { follower }, disabled = false)
-        return Fixture(controller, follower, localizer, drivetrain, algorithm)
+        LifecycleRobot.initializeWithFollower(follower)
+        return Fixture(LifecycleRobot.motion, follower, localizer, drivetrain, algorithm)
     }
 
     @Test

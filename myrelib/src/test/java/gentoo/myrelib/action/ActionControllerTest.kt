@@ -1,6 +1,7 @@
 package gentoo.myrelib.action
 
 import gentoo.myrelib.component.ActionController
+import gentoo.myrelib.component.testActionController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -31,7 +32,7 @@ private class ChainingAction(
 }
 
 class ActionControllerTest {
-    private val controller = ActionController(disabled = false)
+    private val controller = testActionController()
 
     private val started = mutableListOf<String>()
     private val stopped = mutableListOf<String>()
@@ -110,7 +111,7 @@ class ActionControllerTest {
 
     @Test
     fun `a disabled controller refuses to start actions`() {
-        val disabled = ActionController(disabled = true)
+        val disabled = testActionController(disabled = true)
         val action by actionType { recording("nope") }
         disabled.submit(action)
         assertFalse(disabled.isRunning(action))

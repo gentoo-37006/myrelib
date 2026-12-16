@@ -1,6 +1,6 @@
 package gentoo.myrelib.action
 
-import gentoo.myrelib.component.ActionController
+import gentoo.myrelib.component.testActionController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -227,7 +227,7 @@ class GroupSelfCancelTest {
 
     @Test
     fun `a child's start that submits an overriding action stops its group's children`() {
-        val controller = ActionController(disabled = false)
+        val controller = testActionController()
         val drivetrain = Any()
         val urgent by actionType { Hooked().requiring(drivetrain).withPriority(ActionPriority.HIGH) }
         val earlier = Hooked()

@@ -181,7 +181,7 @@ object Robot : BaseRobot() {
     override val WIDTH = 16.0
     override val LENGTH = 16.0
     override val config = object : ComponentConfig() {
-        override fun componentBindings() = bind(Robot::motion to true)
+        override fun componentBindings() = bind(Robot::motion to false)
     }
     override val followerFactory: FollowerFactory = {
         error("Supply a Pedro follower before enabling motion")
@@ -194,12 +194,18 @@ public `disabled` before your property initializers run. Construct these classes
 through `component(::Turret)`. Calling `Turret()` directly outside its factory
 throws. Existing constructors that accept `(HardwareAccess, Boolean)` still work.
 
+The built-in `MotionController` reads your robot's `followerFactory` during INIT.
+It skips follower creation when motion is disabled or no hardware map is available.
+
 Each run gets a fresh `RobotSession` with its own component registry. Declare
 each concrete class once. Two properties using `component(::Turret)` would
 fail at declaration time, even if their names differ. `Robot.components[Turret::class]`
 and `Robot.turret` return the same component. Reading
 components before construction finishes or after reset fails. Configuration
 accepts both `Robot::motion` and `MotionController::class` before INIT.
+In `bind`, `true` enables a component and `false` disables it. Unlisted components
+are enabled unless you set `disabledByDefault = true`. When migrating from the
+previous convention, invert each existing binding value.
 Use `Robot.session.alliance` for the
 alliance and `Robot.session.opMode` for telemetry, gamepads, runtime, and other
 FTC data. Keep components, devices, and the session scoped to that run.

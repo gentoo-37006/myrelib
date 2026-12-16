@@ -217,7 +217,7 @@ class ConsumerContractTest {
     @Test
     fun `disabled consumer component tolerates absent hardware and scheduled calls`() {
         val onlyActions = object : ComponentConfig(disabledByDefault = true) {
-            override fun componentBindings() = bind(Robot::actions to false)
+            override fun componentBindings() = bind(Robot::actions to true)
         }
         // An accidental lookup of testClaw on this available scope would throw.
         initializeRobot(

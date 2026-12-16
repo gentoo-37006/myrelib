@@ -1,6 +1,6 @@
 package gentoo.myrelib.action
 
-import gentoo.myrelib.component.ActionController
+import gentoo.myrelib.component.testActionController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -41,7 +41,7 @@ class ActionTypeTest {
 
     @Test
     fun `an action type works as a map key across separate reads`() {
-        val controller = ActionController(disabled = false)
+        val controller = testActionController()
         controller.submit(Registry.INTAKE)
 
         assertTrue("the controller lost track of it", controller.isRunning(Registry.INTAKE))
@@ -54,7 +54,7 @@ class ActionTypeTest {
     fun `separate properties are separate action types`() {
         assertNotSame(Registry.INTAKE, Registry.SHOOTER)
 
-        val controller = ActionController(disabled = false)
+        val controller = testActionController()
         controller.submit(Registry.INTAKE)
         assertFalse(controller.isRunning(Registry.SHOOTER))
     }

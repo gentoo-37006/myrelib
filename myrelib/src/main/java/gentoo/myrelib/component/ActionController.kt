@@ -1,17 +1,8 @@
 package gentoo.myrelib.component
 
-import gentoo.myrelib.action.Action
-import gentoo.myrelib.action.ActionInstance
-import gentoo.myrelib.action.ActionPriority
-import gentoo.myrelib.action.ActionType
-import gentoo.myrelib.action.BlockedBehavior
-import gentoo.myrelib.action.ConflictBehavior
-import gentoo.myrelib.action.InterruptedBehavior
-import gentoo.myrelib.hardware.HardwareAccess
+import gentoo.myrelib.action.*
 
-class ActionController : Component {
-    constructor(hardware: HardwareAccess = HardwareAccess.empty(), disabled: Boolean) : super(hardware, disabled)
-
+class ActionController : Component() {
     private var released = false
 
     override fun release() {

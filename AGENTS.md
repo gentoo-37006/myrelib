@@ -48,13 +48,17 @@ factories once. Each `RobotSession` owns a fresh registry. Use `Component()` or
 `StatefulComponent<State>()` to consume the factory's thread-local hardware and
 disabled flag before subclass property initialization. Clear the context even
 on failure. Explicit `(HardwareAccess, Boolean)` constructors remain supported.
-Registered constructors run only during FTC INIT in declaration
+Register motion with `component(::MotionController)`. Only MotionController
+reads `BaseRobot.INSTANCE.followerFactory`, and only when its scoped hardware
+map is available. Registered constructors run only during FTC INIT in declaration
 order, using the current hardware and a snapshot of the configuration. Each
 opmode gets fresh component objects and FSM state. `Robot.turret` resolves
 through the active session. Early and idle reads fail without constructing
 anything. Each concrete component class can be declared and registered only
 once per robot session. Registry lookups use `Robot.components[Turret::class]`.
 Configuration accepts `Turret::class` or `Robot::turret` before INIT.
+In `bind`, true enables and false disables. Unbound components remain enabled
+unless `disabledByDefault` is true.
 
 The KSP processor generates an FTC `@OpModeRegistrar` beside the visible
 top-level season robot object in the consuming module. This loads the singleton

@@ -11,11 +11,9 @@ import com.qualcomm.robotcore.hardware.HardwareMap
  * absent from the robot configuration.
  */
 class HardwareAccess private constructor(
-    private val hardwareMap: HardwareMap?
+    val hardwareMap: HardwareMap?
 ) {
     val isAvailable: Boolean get() = hardwareMap != null
-
-    val hardwareMapOrNull: HardwareMap? get() = hardwareMap
 
     @PublishedApi
     internal fun <T> get(deviceType: Class<T>, name: String): T? {

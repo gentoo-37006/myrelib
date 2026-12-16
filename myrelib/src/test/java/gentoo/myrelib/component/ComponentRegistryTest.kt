@@ -94,7 +94,7 @@ class ComponentRegistryTest {
     fun `actions are ticked before the components they command`() {
         // an action that sets a motor power has to run before the component
         // applies it, otherwise every action lands a loop late
-        val controller = ActionController(disabled = false)
+        val controller = testActionController()
         val logging by actionType {
             object : Action() {
                 override fun canContinue() = true
@@ -116,7 +116,7 @@ class ComponentRegistryTest {
     @Test
     fun `a disabled action controller still ticks without running anything`() {
         // the registry applies the same immutable disabled gate to every component
-        val controller = ActionController(disabled = true)
+        val controller = testActionController(disabled = true)
         val logging by actionType {
             object : Action() {
                 override fun canContinue() = true

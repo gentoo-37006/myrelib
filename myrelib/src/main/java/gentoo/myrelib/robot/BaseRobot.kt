@@ -23,7 +23,7 @@ import com.pedropathing.paths.Path as PedroPath
 import com.qualcomm.robotcore.eventloop.opmode.OpMode as FTCOpMode
 
 typealias FollowerFactory = (HardwareMap) -> Follower
-private typealias ComponentFactory<T> = (HardwareAccess, FollowerFactory, Boolean) -> T
+private typealias ComponentFactory<T> = (HardwareAccess, Boolean) -> T
 
 enum class State { IDLE, INIT, PLAY }
 
@@ -35,7 +35,8 @@ class RobotSession internal constructor(
     val opModeName: String get() = opMode.javaClass.simpleName
     internal var registry: ComponentRegistry? = null
     val components: ComponentRegistry
-        get() = registry ?: error("Components are only available after construction and before reset")
+        get() = registry
+            ?: error("Components are only available after construction and before reset")
 
     private var started = false
     private var ended = false
@@ -89,16 +90,17 @@ abstract class BaseRobot {
     private var startingRecording = false
     val components: ComponentRegistry get() = session.components
     val actions by component(::ActionController)
-    val motion by declareComponent(MotionController::class, ::MotionController)
+    val motion by component(::MotionController)
 
     /** Register a constructor at declaration time and run it once per FTC INIT. */
     protected inline fun <reified T : Component> component(noinline factory: () -> T) =
-        declareComponent(T::class) { hardware, _, disabled -> Component.construct(hardware, disabled, factory) }
-
-    /** Also accept components that explicitly declare their hardware and disabled parameters. */
-    protected inline fun <reified T : Component> component(
-        noinline factory: (HardwareAccess, Boolean) -> T
-    ) = declareComponent(T::class) { hardware, _, disabled -> factory(hardware, disabled) }
+        declareComponent(T::class) { hardware, disabled ->
+            Component.construct(
+                hardware,
+                disabled,
+                factory
+            )
+        }
 
     @PublishedApi
     internal fun <T : Component> declareComponent(
@@ -225,7 +227,6 @@ abstract class BaseRobot {
             alliance,
             HardwareAccess.from(hardwareMap),
             config,
-            followerFactory,
         )
     }
 
@@ -235,14 +236,12 @@ abstract class BaseRobot {
         alliance: Alliance? = null,
         hardware: HardwareAccess = HardwareAccess.empty(),
         config: ComponentConfig = this.config,
-        followerFactory: FollowerFactory = this.followerFactory,
     ): RobotSession {
         check(!resetting && !initializing && !startingRecording) { "Cannot start an opmode session from a lifecycle callback" }
         reset()
         return initialize(
             hardware,
             config,
-            followerFactory,
             RobotSession(opMode, alliance)
         )
     }
@@ -250,10 +249,10 @@ abstract class BaseRobot {
     private fun initialize(
         hardware: HardwareAccess,
         config: ComponentConfig,
-        followerFactory: FollowerFactory,
         newSession: RobotSession,
     ): RobotSession {
-        val registry = ComponentRegistry(newSession.owner) { publishState(record = false, force = false) }
+        val registry =
+            ComponentRegistry(newSession.owner) { publishState(record = false, force = false) }
         initializing = true
         currentSession = newSession
         try {
@@ -261,7 +260,7 @@ abstract class BaseRobot {
             val snapshot = config.instance()
             for((type, factory) in definitions) {
                 val disabled = snapshot.isDisabled(type)
-                val component = factory(hardware.forComponent(disabled), followerFactory, disabled)
+                val component = factory(hardware.forComponent(disabled), disabled)
                 registry.register(component)
                 check(component::class == type) {
                     "Declare ${component.javaClass.name} using its concrete type instead of ${type.java.name}"

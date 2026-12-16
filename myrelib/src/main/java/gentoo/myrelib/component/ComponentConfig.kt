@@ -8,21 +8,23 @@ abstract class ComponentConfig(private val disabledByDefault: Boolean = false) {
 
     protected abstract fun componentBindings(): Map<KClass<out Component>, Boolean>
 
-    /** Resolve Robot::turret to its declared class without reading the component. */
-    protected inline infix fun <reified T : Component> KProperty0<T>.to(disabled: Boolean) =
-        T::class to disabled
+    protected inline infix fun <reified T : Component> KProperty0<T>.to(enabled: Boolean) =
+        T::class to enabled
 
+    /** True enables a component, false disables it. Unbound components keep the configured default. */
     protected fun bind(
         vararg pairs: Pair<KClass<out Component>, Boolean>
     ): Map<KClass<out Component>, Boolean> = pairs.toMap()
 
     /** The immutable config instance for one opmode session. */
     data class Instance(
-        val componentsDisabled: Map<KClass<out Component>, Boolean>,
+        val componentsEnabled: Map<KClass<out Component>, Boolean>,
         private val disabledByDefault: Boolean = false
     ) {
-        fun isDisabled(type: KClass<out Component>): Boolean =
-            componentsDisabled[type] ?: disabledByDefault
+        fun isEnabled(type: KClass<out Component>): Boolean =
+            componentsEnabled[type] ?: !disabledByDefault
+
+        fun isDisabled(type: KClass<out Component>): Boolean = !isEnabled(type)
     }
 
     companion object {
