@@ -83,7 +83,7 @@ abstract class BaseRobot {
     }
 
     private val definitions = linkedMapOf<KClass<out Component>, ComponentFactory<Component>>()
-    private var telemetry: MatchRecorder? = null
+    private var recorder: MatchRecorder? = null
     private var currentSession: RobotSession? = null
     private var resetting = false
     private var initializing = false
@@ -157,7 +157,7 @@ abstract class BaseRobot {
     fun recordState(force: Boolean = false) = publishState(record = true, force = force)
 
     private fun publishState(record: Boolean, force: Boolean) {
-        val sender = telemetry ?: return
+        val sender = recorder ?: return
         val active = session
         active.checkThread()
         sender.emit(active.state.name, force, record) { sample, now ->
@@ -170,7 +170,7 @@ abstract class BaseRobot {
     }
 
     internal fun recordPath(path: FieldPath) {
-        telemetry?.recordPath(path)
+        recorder?.recordPath(path)
     }
 
     /** Opt in for this session from an opmode hook. Repeated calls keep the same recording. */
@@ -178,7 +178,7 @@ abstract class BaseRobot {
         val active = session
         active.checkThread()
         check(!initializing && !resetting && !startingRecording) { "Start recording from an opmode hook" }
-        val sender = checkNotNull(telemetry)
+        val sender = checkNotNull(recorder)
         if(sender.hasStarted || !recordingConfig.enabled) return
         val file = RecordingFiles.newFile() ?: return
         startingRecording = true
@@ -268,7 +268,7 @@ abstract class BaseRobot {
             }
             newSession.registry = registry
             val sender = MatchRecorder(recordingConfig)
-            telemetry = sender
+            recorder = sender
             configureRecording(sender)
             sender.addDefaultPose { motion.pose.takeUnless { motion.disabled } }
             sender.addState("motionPath") {
@@ -315,12 +315,12 @@ abstract class BaseRobot {
         try {
             cleanupAll(
                 { registry?.release() },
-                { telemetry?.stop() },
+                { recorder?.stop() },
                 { RobotTelemetryBridge.stop() },
             )
         }
         finally {
-            telemetry = null
+            recorder = null
             active?.end()
             currentSession = null
             resetting = false
