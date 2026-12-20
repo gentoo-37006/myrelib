@@ -88,8 +88,9 @@ registered for the run.
 
 `RobotOpMode` ticks components once per loop, clears bulk caches before
 initialization and loops, and guarantees cleanup after user hook failures.
-`Teleop` owns per-opmode inputs, configures them through `driverBindings`
-and `operatorBindings` during INIT, and polls them before the component tick
+`Teleop` owns per-opmode inputs, configures them through the member extensions
+`GamepadTriggers.driverBindings()` and `GamepadTriggers.operatorBindings()`
+during INIT, and polls them before the component tick
 at PLAY. Consumers override the public lifecycle hooks, not FTC methods.
 Bare FTC opmodes must call startOpMode/start/reset and manage inputs/caches
 themselves.

@@ -239,9 +239,18 @@ Extend `RobotOpMode(alliance)` and override `initStart`, `initTick`,
 `playStart`, `playTick`, and `playStop`. It uses the registered robot's `config`,
 refreshes bulk caches before initialization and each loop, ticks the scheduler and
 components once per loop, and always attempts cleanup. Extend `Teleop(alliance)`
-and bind controls in `driverBindings(gamepad)` and `operatorBindings(gamepad)`
-during INIT. Teleop polls the per-run bindings before the component tick during
-PLAY.
+and override both hooks as extensions of `GamepadTriggers`. During INIT,
+Teleop calls each hook with its own gamepad. During PLAY, it polls the bindings
+before the component tick.
+
+```kotlin
+override fun GamepadTriggers.driverBindings() {
+    rightBumper.whileTrue(ClawActions.HOLD_OPEN)
+}
+
+override fun GamepadTriggers.operatorBindings() = Unit
+```
+
 Leave scheduling and component ticks to the framework. Bare FTC opmodes must
 call `Robot.startOpMode(this, alliance = ...)`, `Robot.start()`, and
 `Robot.reset()` themselves and manage inputs and bulk caching.

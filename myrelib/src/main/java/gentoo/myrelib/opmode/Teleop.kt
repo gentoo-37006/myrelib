@@ -23,8 +23,8 @@ abstract class Teleop(
     override fun initStartPre() {
         super.initStartPre()
         inputs = FTCInputBindings(gamepad1, gamepad2)
-        driverBindings(inputs.driver)
-        operatorBindings(inputs.operator)
+        inputs.driver.driverBindings()
+        inputs.operator.operatorBindings()
 
         val (poseAlliance, pose) = startPose
         val startPose = if(poseAlliance == alliance) pose else pose.invert()
@@ -34,9 +34,9 @@ abstract class Teleop(
             ?: BaseRobot.INSTANCE.motion.setPose(startPose)
     }
 
-    protected abstract fun driverBindings(gamepad: GamepadTriggers)
+    protected abstract fun GamepadTriggers.driverBindings()
 
-    protected abstract fun operatorBindings(gamepad: GamepadTriggers)
+    protected abstract fun GamepadTriggers.operatorBindings()
 
     override fun playStartPre() {
         super.playStartPre()

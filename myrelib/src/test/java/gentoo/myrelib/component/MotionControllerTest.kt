@@ -1,7 +1,10 @@
 package gentoo.myrelib.component
 
 import com.pedropathing.algorithm.Algorithm
+import com.pedropathing.algorithm.Foresight
+import com.pedropathing.algorithm.ForesightConfig
 import com.pedropathing.api.Paths
+import com.pedropathing.controllers.Controller
 import com.pedropathing.drivetrain.DrivePowers
 import com.pedropathing.drivetrain.Drivetrain
 import com.pedropathing.follower.Follower
@@ -150,6 +153,28 @@ class MotionControllerTest {
         assertEquals(HALF_FIELD_SIZE + pose.x, fixture.localizer.pose().x(), 1e-9)
         assertEquals(HALF_FIELD_SIZE + pose.y, fixture.localizer.pose().y(), 1e-9)
         assertEquals(Math.toRadians(60.0), fixture.localizer.pose().heading(), 1e-9)
+    }
+
+    @Test
+    fun `field centric drive holds the reset heading when the stick is centered`() {
+        val drivetrain = TestDrivetrain()
+        val config = ForesightConfig {
+            it.naturalForwardDeceleration.set(1.0)
+            it.naturalStrafeDeceleration.set(1.0)
+            it.headingBrakeCoefficients.set(Vector2D.cartesian(0.0, 0.0))
+            it.headingFeedback.set(Controller.proportional(1.0))
+        }
+        LifecycleRobot.initializeWithFollower(Follower(TestLocalizer(), drivetrain, Foresight(config)))
+        val motion = LifecycleRobot.motion
+        motion.setPose(Pose(0.0, 0.0, 0.0))
+        motion.moveFieldCentric(0.0, 0.0, 0.0, 0.0)
+        motion.tick()
+
+        motion.setPose(Pose(0.0, 0.0, 90.0))
+        motion.moveFieldCentric(0.0, 0.0, null, 0.0)
+        motion.tick()
+
+        assertEquals(0.0, drivetrain.powers.turn(), 1e-9)
     }
 
     @Test

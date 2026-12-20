@@ -209,6 +209,7 @@ open class MotionController : Component() {
         val activeFollower = follower ?: return
         this.pose = pose
         activeFollower.setPose(pose.toPedro())
+        fieldCentricHeading = null
         PoseRepository.record(pose)
     }
 

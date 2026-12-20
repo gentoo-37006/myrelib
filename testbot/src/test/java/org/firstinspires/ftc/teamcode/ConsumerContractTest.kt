@@ -133,12 +133,12 @@ class ConsumerContractTest {
         val opMode = object : Teleop(Alliance.BLUE) {
             override val startPose = Alliance.BLUE to Pose()
 
-            override fun driverBindings(gamepad: GamepadTriggers) {
-                gamepad.a.whileTrue(ClawActions.HOLD_OPEN)
+            override fun GamepadTriggers.driverBindings() {
+                rightBumper.whileTrue(ClawActions.HOLD_OPEN)
             }
 
-            override fun operatorBindings(gamepad: GamepadTriggers) {
-                gamepad.b.onTrue { operatorPresses++ }
+            override fun GamepadTriggers.operatorBindings() {
+                b.onTrue { operatorPresses++ }
             }
 
             fun pollInputs() = inputs.poll()
@@ -149,7 +149,7 @@ class ConsumerContractTest {
         opMode.init()
         assertSame(opMode, Robot.session.opMode)
 
-        opMode.gamepad1.a = true
+        opMode.gamepad1.right_bumper = true
         opMode.init_loop()
         assertEquals(Claw.State.CLOSED, Robot.claw.state)
 
@@ -161,14 +161,14 @@ class ConsumerContractTest {
         assertEquals(1, operatorPresses)
         val first = Robot.runningActions.getValue(ClawActions.HOLD_OPEN)
 
-        opMode.gamepad1.a = false
+        opMode.gamepad1.right_bumper = false
         opMode.gamepad2.b = false
         opMode.loop()
         assertEquals(Claw.State.CLOSED, Robot.claw.state)
         assertEquals(Claw.CLOSED_POSITION, hardware.positions.last(), 0.0)
         assertTrue(Robot.runningActions.isEmpty())
 
-        opMode.gamepad1.a = true
+        opMode.gamepad1.right_bumper = true
         opMode.loop()
         assertNotSame(first, Robot.runningActions.getValue(ClawActions.HOLD_OPEN))
 
@@ -187,8 +187,8 @@ class ConsumerContractTest {
         val opMode = object : Teleop(Alliance.BLUE) {
             override val startPose = Alliance.BLUE to Pose()
 
-            override fun driverBindings(gamepad: GamepadTriggers) = Unit
-            override fun operatorBindings(gamepad: GamepadTriggers) = Unit
+            override fun GamepadTriggers.driverBindings() = Unit
+            override fun GamepadTriggers.operatorBindings() = Unit
         }
         opMode.hardwareMap = object : HardwareMap(appContext(), null) {
             override fun <T : Any?> getAll(type: Class<out T>): MutableList<T> = mutableListOf()
