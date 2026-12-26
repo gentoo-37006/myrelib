@@ -23,7 +23,7 @@ import org.junit.Test
 /** Exercises auton actions through the same process-wide robot used in production. */
 class AutonActionTest {
     private val robot = LifecycleRobot
-    private fun AutonSequence.tick() { robot.components.tick() }
+    private fun BakedAutonSequence.tick() { robot.components.tick() }
     private val actionEvents = mutableListOf<String>()
 
     private val INTAKE by actionType { recordingAction("INTAKE") }
@@ -53,7 +53,7 @@ class AutonActionTest {
     private fun builder(
         running: Alliance = Alliance.BLUE,
         authored: Alliance = Alliance.BLUE
-    ) = AutonSequence.Factory(running).autonSequence(authored)
+    ) = BakedAutonSequence.Factory(running).autonSequence(authored)
 
     private fun path() = Path(Linear(Pose(0.0, 0.0), Pose(10.0, 10.0)))
 
@@ -312,7 +312,7 @@ class AutonActionTest {
 
     @Test
     fun `a path callback can cancel its routine without firing later callbacks`() {
-        lateinit var sequence: AutonSequence
+        lateinit var sequence: BakedAutonSequence
         val cancel by actionType { Instant { sequence.stop() } }
         val late by actionType { value: Int -> Instant { actionEvents.add("late:$value") } }
         sequence = builder().path(path().submitAt(0.0, cancel).submitAt(0.0, late(1)))

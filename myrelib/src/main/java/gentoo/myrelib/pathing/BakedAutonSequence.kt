@@ -16,7 +16,7 @@ import gentoo.myrelib.math.Pose
 import gentoo.myrelib.util.Alliance
 
 /** Alliance-aware authoring facade over a controller-managed sequential action. */
-class AutonSequence private constructor(
+class BakedAutonSequence private constructor(
     val startPose: Pose,
     private val steps: List<(Timer) -> ActionInstance>,
 ) {
@@ -101,6 +101,6 @@ class AutonSequence private constructor(
         fun remove(action: ActionType): Builder =
             apply { steps.add { Instant { action.remove() } } }
 
-        fun build(): AutonSequence = AutonSequence(firstPath?.startPose ?: Pose(), steps.toList())
+        fun build(): BakedAutonSequence = BakedAutonSequence(firstPath?.startPose ?: Pose(), steps.toList())
     }
 }

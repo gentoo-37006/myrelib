@@ -10,7 +10,6 @@ import gentoo.myrelib.math.Pose
 import gentoo.myrelib.math.toPedro
 import gentoo.myrelib.math.toPose
 import gentoo.myrelib.network.FieldPath
-import gentoo.myrelib.pathing.PathArcLength
 import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.PoseRepository
 import gentoo.myrelib.util.cleanupAll
@@ -22,7 +21,6 @@ open class MotionController : Component() {
         hardware.hardwareMap?.let { BaseRobot.INSTANCE.followerFactory(it) }
 
     private var segmentDistances: List<Double> = emptyList()
-    private var pathArcLength: PathArcLength? = null
     private var lockedHeading: Double? = null
     private var fieldCentricHeading: Double? = null
     private var nextPathId = 0L
@@ -33,7 +31,7 @@ open class MotionController : Component() {
     open var pathT = 0.0
         protected set
 
-    /** Furthest geometric progress along the full path, measured by arc length. */
+    /** Furthest distance fraction estimated by Pedro along the full path. */
     var pathProgress = 0.0
         private set
 
@@ -71,11 +69,9 @@ open class MotionController : Component() {
         val follower = follower ?: return
         pathT = 0.0
         pathProgress = 0.0
-        val curves = path.getSegments().map { it.curve }
-        segmentDistances = curves.runningFold(0.0) { distance, curve ->
-            distance + curve.length()
+        segmentDistances = path.segments.runningFold(0.0) { distance, segment ->
+            distance + segment.curve.length()
         }
-        pathArcLength = PathArcLength(curves)
         follower.follow(path)
         val geometry = FieldPath.from(path, ++nextPathId)
         activePath = geometry
@@ -102,9 +98,11 @@ open class MotionController : Component() {
 
         val completed = segmentDistances[segmentIndex]
         val length = segmentDistances[segmentIndex + 1] - completed
-        // The viewer uses Pedro's compound parameter, not arc-length progress.
+        // Pedro's compound curve expects the whole-path parameter, not the segment-local t.
         pathT = ((completed + length * localT) / total).coerceIn(0.0, 1.0)
-        pathProgress = maxOf(pathProgress, pathArcLength?.progress(segmentIndex, localT) ?: 0.0)
+        val path = follower.currentPath() ?: return
+        val progress = path.curve.pathCompletion(pathT)
+        if(progress.isFinite()) pathProgress = maxOf(pathProgress, progress.coerceIn(0.0, 1.0))
     }
 
     private fun finishPathProgress() {
@@ -226,7 +224,6 @@ open class MotionController : Component() {
             lockedHeading = null
             fieldCentricHeading = null
             segmentDistances = emptyList()
-            pathArcLength = null
             clearPath()
         }
     }

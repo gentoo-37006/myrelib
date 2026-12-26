@@ -264,9 +264,34 @@ auton wrappers preselect `Blue_Default` or `Red_Default` for TeleOp.
 To mark your own opmode base, use `@Auton` or `@Teleop` from
 `gentoo.myrelib.opmode.annotation`.
 
+## Path segments
+
+A `Path` takes one or more `Linear` or `Spline` segments. Set heading interpolation
+on the whole path. Each segment can still have its own Pedro modifiers.
+
+```kotlin
+val approach = Path(
+    Linear(start, turn),
+    Spline(turn, control1, control2, goal)
+        .modifiers(slowDown)
+).linearHeading(45.0, 90.0, 0.2, 0.8)
+    .modifiers(driveLimits)
+    .submitAt(0.5, INTAKE)
+    .removeAt(0.8, INTAKE)
+```
+
+The robot rotates from 45° to 90° between 20% and 80% of the full path's
+parameter range. Both segments use `driveLimits`, and only the spline uses
+`slowDown`. Paths default to a constant 0° in the authored alliance's coordinates.
+
+Callbacks use Pedro's estimated distance fraction along the full path. This
+estimate can differ from exact distance on splines with unevenly spaced
+control points. To follow two separate paths in
+sequence, use `.path(approach).path(retreat)`.
+
 ## Autonomous path timeouts
 
-Use `.path(approach, timeoutSeconds = 2.5)` in an `AutonSequence` to limit
+Use `.path(approach, timeoutSeconds = 2.5)` in a `BakedAutonSequence` to limit
 that path to 2.5 seconds from the start of following. If it times out, the
 follower stops and the sequence advances. Each `.path(approach)` without a
 timeout still waits for normal completion.

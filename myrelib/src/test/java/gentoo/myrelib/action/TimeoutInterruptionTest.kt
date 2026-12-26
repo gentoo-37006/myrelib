@@ -10,7 +10,7 @@ import com.pedropathing.math.Pose as PedroPose
 import com.pedropathing.math.Vector2D
 import com.pedropathing.paths.PathTracker
 import gentoo.myrelib.math.Pose
-import gentoo.myrelib.pathing.AutonSequence
+import gentoo.myrelib.pathing.BakedAutonSequence
 import gentoo.myrelib.pathing.Linear
 import gentoo.myrelib.pathing.Path
 import gentoo.myrelib.robot.LifecycleRobot
@@ -59,7 +59,7 @@ class TimeoutInterruptionTest {
         val follower = Follower(LocalizerStub(), DriveStub(), AlgorithmStub())
         robot.initializeWithFollower(follower)
         val path = Path(Linear(Pose(), Pose(10.0, 0.0)))
-        val sequence = AutonSequence.Factory(Alliance.BLUE).autonSequence(Alliance.BLUE)
+        val sequence = BakedAutonSequence.Factory(Alliance.BLUE).autonSequence(Alliance.BLUE)
             .run(BuiltInActions.FOLLOW(path), timeoutSeconds = 0.0).wait(30.0).build()
         sequence.start()
         assertTrue(robot.motion.following)
@@ -71,7 +71,7 @@ class TimeoutInterruptionTest {
     @Test fun `path timeout stops motion and advances without timing out the next path`() {
         robot.initializeWithFollower(Follower(LocalizerStub(), DriveStub(), AlgorithmStub()))
         val path = Path(Linear(Pose(), Pose(10.0, 0.0)))
-        val sequence = AutonSequence.Factory(Alliance.BLUE).autonSequence(Alliance.BLUE)
+        val sequence = BakedAutonSequence.Factory(Alliance.BLUE).autonSequence(Alliance.BLUE)
             .path(path, timeoutSeconds = 0.0)
             .path(path)
             .build()

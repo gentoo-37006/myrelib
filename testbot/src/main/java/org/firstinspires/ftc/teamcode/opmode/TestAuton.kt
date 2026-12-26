@@ -2,14 +2,14 @@ package org.firstinspires.ftc.teamcode.opmode
 
 import gentoo.myrelib.opmode.RobotOpMode
 import gentoo.myrelib.opmode.annotation.Auton
-import gentoo.myrelib.pathing.AutonSequence
+import gentoo.myrelib.pathing.BakedAutonSequence
 import gentoo.myrelib.util.Alliance
 import org.firstinspires.ftc.teamcode.Robot
 
 @Auton
 abstract class TestAuton(final override val alliance: Alliance) : RobotOpMode(alliance) {
-    private lateinit var sequence: AutonSequence
-    protected abstract fun buildSequence(): AutonSequence
+    private lateinit var sequence: BakedAutonSequence
+    protected abstract fun buildSequence(): BakedAutonSequence
 
     override fun initStart() {
         sequence = buildSequence()

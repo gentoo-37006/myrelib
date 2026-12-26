@@ -1,7 +1,7 @@
 package gentoo.myrelib.opmode
 
 import gentoo.myrelib.opmode.annotation.Auton
-import gentoo.myrelib.pathing.AutonSequence
+import gentoo.myrelib.pathing.BakedAutonSequence
 import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.Alliance
 import gentoo.myrelib.util.PoseRepository
@@ -9,18 +9,18 @@ import gentoo.myrelib.util.PoseRepository
 @Auton
 abstract class Auton(
     final override val alliance: Alliance,
-    private val defineAuton: AutonSequence.Factory.() -> AutonSequence.Builder
+    private val defineAuton: BakedAutonSequence.Factory.() -> BakedAutonSequence.Builder
 ) : RobotOpMode(alliance) {
-    private lateinit var autonSequence: AutonSequence
+    private lateinit var sequence: BakedAutonSequence
 
     override fun initStart() {
         PoseRepository.beginAutonTracking(alliance)
-        autonSequence = defineAuton(AutonSequence.Factory(alliance)).build()
-        BaseRobot.INSTANCE.motion.setPose(autonSequence.startPose)
+        sequence = defineAuton(BakedAutonSequence.Factory(alliance)).build()
+        BaseRobot.INSTANCE.motion.setPose(sequence.startPose)
     }
 
     override fun playStart() {
-        autonSequence.start()
+        sequence.start()
     }
 
     override fun playStop() {

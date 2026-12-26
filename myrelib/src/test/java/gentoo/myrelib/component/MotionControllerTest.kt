@@ -246,6 +246,31 @@ class MotionControllerTest {
     }
 
     @Test
+    fun `callback progress uses Pedro distance at the compound parameter and never retreats`() {
+        val fixture = fixture()
+        val line = Paths.line(PedroPose(0.0, 0.0), PedroPose(30.0, 0.0))
+        val spline = Paths.curve(
+            PedroPose(30.0, 0.0), PedroPose(31.0, 0.0),
+            PedroPose(32.0, 0.0), PedroPose(80.0, 0.0)
+        )
+        val path = Paths.path(line, spline).constant(0.0)
+        fixture.controller.follow(path)
+        fixture.algorithm.advanceOnNextUpdate = true
+        fixture.algorithm.rawT = 0.37
+        fixture.controller.tick()
+
+        val compoundT = (30.0 + 50.0 * 0.37) / 80.0
+        val progress = path.curve.pathCompletion(compoundT)
+        assertEquals(compoundT, fixture.controller.pathT, 1e-9)
+        assertEquals(progress, fixture.controller.pathProgress, 1e-9)
+
+        fixture.algorithm.rawT = 0.2
+        fixture.controller.tick()
+        assertTrue(fixture.controller.pathT < compoundT)
+        assertEquals(progress, fixture.controller.pathProgress, 1e-9)
+    }
+
+    @Test
     fun `pathT reaches one as soon as Pedro advances past the final segment`() {
         val fixture = fixture()
         val path = Paths.line(PedroPose(0.0, 0.0), PedroPose(10.0, 0.0)).constant(0.0)

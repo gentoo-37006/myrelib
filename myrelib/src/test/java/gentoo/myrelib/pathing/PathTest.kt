@@ -1,8 +1,11 @@
 package gentoo.myrelib.pathing
 
+import com.pedropathing.config.Modifier
+import com.pedropathing.paths.PathTracker
 import gentoo.myrelib.math.Pose
 import gentoo.myrelib.math.assertPoseEquals
 import gentoo.myrelib.math.toPose
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +14,38 @@ import org.junit.Test
  * Path construction and compilation are pure in Pedro v3 and need no follower.
  */
 class PathTest {
+    @Test
+    fun `one heading interpolates across the line and spline`() {
+        val path = Path(
+            Linear(Pose(), Pose(12.0, 0.0)),
+            Spline(Pose(12.0, 0.0), Pose(16.0, 0.0), Pose(20.0, 0.0), Pose(24.0, 0.0))
+        )
+        val global = path.linearHeading(0.0, 80.0).build().getSegments()
+        assertPoseEquals(Pose(6.0, 0.0, 20.0), global[0].get(0.5).toPose())
+        assertPoseEquals(Pose(18.0, 0.0, 60.0), global[1].get(0.5).toPose())
+    }
+
+    @Test
+    fun `mirrored segment modifiers apply only on their segment alongside path modifiers`() {
+        val active = mutableSetOf<String>()
+        fun modifier(name: String) = object : Modifier {
+            override fun apply() { active.add(name) }
+            override fun revert() { active.remove(name) }
+        }
+        val path = Path(
+            Linear(Pose(), Pose(10.0, 0.0)).modifiers(modifier("first")),
+            Linear(Pose(10.0, 0.0), Pose(20.0, 0.0)).modifiers(modifier("second"))
+        ).modifiers(modifier("all")).mirrored().build()
+        val tracker = PathTracker(path)
+        assertEquals(setOf("all", "first"), active)
+        assertPoseEquals(Pose(-5.0, 0.0, -180.0), tracker.current().get(0.5).toPose())
+        tracker.advance()
+        assertEquals(setOf("all", "second"), active)
+        assertPoseEquals(Pose(-15.0, 0.0, -180.0), tracker.current().get(0.5).toPose())
+        tracker.release()
+        assertTrue(active.isEmpty())
+    }
+
     @Test
     fun `the start pose is the first control point`() {
         val path = Path(Linear(Pose(1.0, 2.0, 30.0), Pose(3.0, 4.0)))
@@ -106,13 +141,13 @@ class PathTest {
     @Test
     fun `windowed heading bounds are validated`() {
         assertThrows(IllegalArgumentException::class.java) {
-            Path.LinearHeading(0.0, 90.0, -0.1, 0.8)
+            LinearHeading(0.0, 90.0, -0.1, 0.8)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            Path.LinearHeading(0.0, 90.0, 0.8, 0.8)
+            LinearHeading(0.0, 90.0, 0.8, 0.8)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            Path.LinearHeading(0.0, 90.0, 0.2, 1.1)
+            LinearHeading(0.0, 90.0, 0.2, 1.1)
         }
     }
 }

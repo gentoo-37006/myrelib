@@ -112,8 +112,14 @@ The action controller owns scheduling and ticks once per component loop.
 Action types are stable identities, each accepted submission creates a fresh
 action, and requirements/conflict policies belong to instances. Group actions
 must preserve cancellation, reentrant callbacks, and all-child cleanup.
-`AutonSequence.path(path, timeoutSeconds)` uses the scheduled Follow action's
+`BakedAutonSequence.Builder.path(path, timeoutSeconds)` uses the scheduled Follow action's
 timeout. Interrupting that path stops the follower and lets the sequence advance.
+`Segment` is the sealed base for Linear and Spline. Path holds a flat list
+of segments. Heading types live in `Heading.kt`. Path owns `submitAt` and
+`removeAt` callbacks. Use Pedro's `path.curve.pathCompletion(pathT)` with
+the compound parameter and retain the highest distance fraction reached per run of the path.
+Only Path defines heading interpolation. It spans the full path and defaults to a constant 0°.
+Path modifiers apply alongside segment modifiers. Preserve both when mirroring.
 
 Initialization has one lifecycle path. Disabling every component is ordinary
 initialization with `ComponentConfig.disableAll()`, not a separate mode.

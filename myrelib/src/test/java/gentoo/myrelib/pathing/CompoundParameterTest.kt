@@ -6,17 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Pins the Pedro behavior that MotionController's compound pathT relies on.
- *
- * Path callbacks fire on MotionController.pathT, which maps Pedro's per-segment
- * parameter onto the whole path by weighting each segment by its length.
- * Heading interpolators are evaluated by Pedro itself, on its own compound
- * parameter. The two agree only because Pedro's CompoundCurve is also
- * length-weighted. MotionControllerTest checks the mapping against a fake
- * follower that assumes this; this test checks the assumption against the real
- * Pedro, so a Pedro upgrade that parameterizes compound paths any other way
- * fails here instead of quietly firing callbacks at different points than the
- * heading sweeps.
+ * MotionController maps each segment's local parameter to the length-weighted
+ * compound parameter used by the viewer and Pedro's curve.pathCompletion().
+ * These tests check the mapping against Pedro's actual compound geometry.
  */
 class CompoundParameterTest {
     private val epsilon = 1e-9

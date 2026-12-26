@@ -12,18 +12,18 @@ import org.junit.Test
 /**
  * Exercises the sequential action through the normal component/controller tick.
  */
-class AutonSequenceTest {
+class BakedAutonSequenceTest {
     private val robot = LifecycleRobot
     @Before fun initialize() { robot.reset(); robot.initializeRobot() }
     @After fun cleanup() { robot.reset() }
-    private fun AutonSequence.tick() { robot.components.tick() }
+    private fun BakedAutonSequence.tick() { robot.components.tick() }
     private fun builder(
         runningAlliance: Alliance = Alliance.BLUE,
         authoredAlliance: Alliance = runningAlliance
-    ) = AutonSequence.Factory(runningAlliance).autonSequence(authoredAlliance)
+    ) = BakedAutonSequence.Factory(runningAlliance).autonSequence(authoredAlliance)
 
     /** ticks until the sequence reports it is finished, or gives up */
-    private fun AutonSequence.drain(maxTicks: Int = 10_000): Int {
+    private fun BakedAutonSequence.drain(maxTicks: Int = 10_000): Int {
         var ticks = 0
         while(isRunning && ticks < maxTicks) {
             tick()
