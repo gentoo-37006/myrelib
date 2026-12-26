@@ -16,6 +16,10 @@ import com.pedropathing.math.Velocity
 import com.pedropathing.paths.PathTracker
 import gentoo.myrelib.math.HALF_FIELD_SIZE
 import gentoo.myrelib.math.Pose
+import gentoo.myrelib.math.toPose
+import gentoo.myrelib.pathing.Linear
+import gentoo.myrelib.pathing.Path
+import gentoo.myrelib.pathing.at
 import gentoo.myrelib.robot.LifecycleRobot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -153,6 +157,72 @@ class MotionControllerTest {
         assertEquals(HALF_FIELD_SIZE + pose.x, fixture.localizer.pose().x(), 1e-9)
         assertEquals(HALF_FIELD_SIZE + pose.y, fixture.localizer.pose().y(), 1e-9)
         assertEquals(Math.toRadians(60.0), fixture.localizer.pose().heading(), 1e-9)
+    }
+
+    @Test
+    fun `mirrored Foresight modifiers use the current follower and restore path and segment settings`() {
+        var pathEvaluations = 0
+        var segmentEvaluations = 0
+        val route = Path(
+            Linear(Pose(), Pose(10.0, 0.0)).modifiers {
+                segmentEvaluations++
+                maxVelocityConstraint at 10.0
+            },
+            Linear(Pose(10.0, 0.0), Pose(20.0, 0.0))
+        ).modifiers {
+            pathEvaluations++
+            maxVelocityConstraint at 20.0
+            pathSkip at false
+        }.mirrored()
+
+        val config = ForesightConfig {
+            it.naturalForwardDeceleration.set(1.0)
+            it.naturalStrafeDeceleration.set(1.0)
+            it.maxVelocityConstraint.set(30.0)
+            it.pathSkip.set(true)
+            it.forwardTranslational.set(Controller.proportional(1.0))
+            it.strafeTranslational.set(Controller.proportional(1.0))
+            it.headingFeedback.set(Controller.proportional(1.0))
+            it.headingStaticFF.set(Controller.proportional(0.0))
+            it.brake.set(Controller.proportional(1.0))
+            it.coast.set(Controller.proportional(1.0))
+        }
+        LifecycleRobot.initializeWithFollower(Follower(TestLocalizer(), TestDrivetrain(), Foresight(config)))
+        val path = route.build()
+        assertEquals(1, pathEvaluations)
+        assertEquals(1, segmentEvaluations)
+        assertEquals(30.0, config.maxVelocityConstraint.get(), 0.0)
+        val tracker = PathTracker(path)
+        assertEquals(10.0, config.maxVelocityConstraint.get(), 0.0)
+        assertFalse(config.pathSkip.get())
+        assertEquals(-180.0, tracker.current().get(0.5).toPose().theta, 1e-9)
+        tracker.advance()
+        assertEquals(20.0, config.maxVelocityConstraint.get(), 0.0)
+        assertFalse(config.pathSkip.get())
+        tracker.release()
+        assertTrue(config.pathSkip.get())
+        assertEquals(30.0, config.maxVelocityConstraint.get(), 0.0)
+
+        val other = ForesightConfig { it.maxVelocityConstraint.set(15.0) }
+        val mixed = Path(Linear(Pose(), Pose(1.0, 0.0))).modifiers {
+            pathSkip at false
+            other.maxVelocityConstraint at 5.0
+        }
+        val mixedTracker = PathTracker(mixed.build())
+        assertFalse(config.pathSkip.get())
+        assertEquals(5.0, other.maxVelocityConstraint.get(), 0.0)
+        assertEquals(30.0, config.maxVelocityConstraint.get(), 0.0)
+        mixedTracker.release()
+        assertEquals(15.0, other.maxVelocityConstraint.get(), 0.0)
+        assertTrue(config.pathSkip.get())
+
+        LifecycleRobot.motion.follow(path)
+        assertEquals(10.0, config.maxVelocityConstraint.get(), 0.0)
+        LifecycleRobot.reset()
+        assertEquals(1, pathEvaluations)
+        assertEquals(1, segmentEvaluations)
+        assertEquals(30.0, config.maxVelocityConstraint.get(), 0.0)
+        assertTrue(config.pathSkip.get())
     }
 
     @Test

@@ -119,7 +119,11 @@ of segments. Heading types live in `Heading.kt`. Path owns `submitAt` and
 `removeAt` callbacks. Use Pedro's `path.curve.pathCompletion(pathT)` with
 the compound parameter and retain the highest distance fraction reached per run of the path.
 Only Path defines heading interpolation. It spans the full path and defaults to a constant 0°.
-Path modifiers apply alongside segment modifiers. Preserve both when mirroring.
+Path and segment modifier blocks use the active follower's ForesightConfig
+receiver and the infix `gentoo.myrelib.pathing.at` for any Pedro `ConfigVar`.
+Collect native Pedro modifiers at path build time, skipping blocks when motion
+is disabled. Pass path modifiers before segment modifiers and let Pedro apply
+and revert them. Preserve both when mirroring.
 
 Initialization has one lifecycle path. Disabling every component is ordinary
 initialization with `ComponentConfig.disableAll()`, not a separate mode.

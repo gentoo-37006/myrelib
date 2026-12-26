@@ -5,6 +5,7 @@ import gentoo.myrelib.opmode.Auton
 import gentoo.myrelib.pathing.BakedAutonSequence
 import gentoo.myrelib.pathing.Linear
 import gentoo.myrelib.pathing.Path
+import gentoo.myrelib.pathing.at
 import gentoo.myrelib.util.Alliance
 import org.firstinspires.ftc.teamcode.action.ClawActions
 import org.firstinspires.ftc.teamcode.component.Claw
@@ -18,7 +19,9 @@ open class SmokeAuton(alliance: Alliance) : TestAuton(alliance) {
 internal fun smokeSequence(alliance: Alliance): BakedAutonSequence =
     BakedAutonSequence.Factory(alliance).autonSequence(Alliance.BLUE)
         .run(ClawActions.SET_CLAW(Claw.State.CLOSED))
-        .path(Path(Linear(Pose(-24.0, -24.0, 0.0), Pose(-24.0, 0.0, 0.0))))
+        .path(Path(Linear(Pose(-24.0, -24.0, 0.0), Pose(-24.0, 0.0, 0.0))).modifiers {
+            maxVelocityConstraint at 10.0
+        })
         .run(ClawActions.SET_CLAW(Claw.State.OPEN))
         .build()
 

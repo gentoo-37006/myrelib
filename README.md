@@ -267,22 +267,37 @@ To mark your own opmode base, use `@Auton` or `@Teleop` from
 ## Path segments
 
 A `Path` takes one or more `Linear` or `Spline` segments. Set heading interpolation
-on the whole path. Each segment can still have its own Pedro modifiers.
+on the whole path. Both paths and segments accept Foresight modifier blocks.
 
 ```kotlin
+import gentoo.myrelib.pathing.at
+
 val approach = Path(
     Linear(start, turn),
-    Spline(turn, control1, control2, goal)
-        .modifiers(slowDown)
+    Spline(turn, control1, control2, goal).modifiers {
+        maxVelocityConstraint at 10.0
+    }
 ).linearHeading(45.0, 90.0, 0.2, 0.8)
-    .modifiers(driveLimits)
+    .modifiers {
+        maxVelocityConstraint at 30.0
+        pathSkip at false
+    }
     .submitAt(0.5, INTAKE)
     .removeAt(0.8, INTAKE)
 ```
 
 The robot rotates from 45° to 90° between 20% and 80% of the full path's
-parameter range. Both segments use `driveLimits`, and only the spline uses
-`slowDown`. Paths default to a constant 0° in the authored alliance's coordinates.
+parameter range. The spline overrides the path's velocity limit of 30 with 10.
+Paths default to a constant 0° in the authored alliance's coordinates.
+
+Build paths with modifiers during INIT after the follower is initialized.
+`Path.build()` evaluates each block once using the current follower's
+`ForesightConfig`. Disabled motion skips the blocks. Pedro applies and reverts
+the collected modifiers as it traverses the path. You can also reference settings
+on another configuration explicitly. Use infix
+`at` to register temporary changes. Pedro's `.at(...)` creates a modifier
+without registering it, and `.set(...)` changes the configuration directly.
+The old `.modifiers(...)` overload has been removed.
 
 Callbacks use Pedro's estimated distance fraction along the full path. This
 estimate can differ from exact distance on splines with unevenly spaced

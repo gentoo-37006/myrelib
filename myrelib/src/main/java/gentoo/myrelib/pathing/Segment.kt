@@ -8,9 +8,10 @@ import com.pedropathing.paths.Path as PedroPath
 sealed class Segment {
     abstract val start: Pose
     abstract val end: Pose
-    private val modifiers = mutableListOf<Modifier>()
+    private val modifiers = mutableListOf<ForesightBlock>()
 
-    fun modifiers(vararg modifiers: Modifier) = apply { this.modifiers.addAll(modifiers) }
+    /** Collect temporary settings for the active Pedro Foresight follower. */
+    fun modifiers(block: ForesightBlock) = apply { modifiers.add(block) }
 
     abstract fun mirrored(): Segment
 
@@ -21,5 +22,6 @@ sealed class Segment {
 
     protected abstract fun toPedro(): PedroPath
 
-    internal fun build(): PedroPath = toPedro().with(modifiers)
+    internal fun build(pathModifiers: List<Modifier>): PedroPath =
+        toPedro().with(pathModifiers + modifiers.collectModifiers())
 }

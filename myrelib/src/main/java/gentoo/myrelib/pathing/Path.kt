@@ -1,7 +1,6 @@
 package gentoo.myrelib.pathing
 
 import com.pedropathing.api.Paths
-import com.pedropathing.config.Modifier
 import gentoo.myrelib.action.ActionSubmission
 import gentoo.myrelib.action.ActionType
 import com.pedropathing.paths.Path as PedroPath
@@ -10,7 +9,7 @@ class Path(vararg segments: Segment) {
     private val segments = segments.toList()
     private var heading: Heading = ConstantHeading()
     private var pathActions: MutableList<Pair<Double, ActionCallback>> = mutableListOf()
-    private val modifiers: MutableList<Modifier> = mutableListOf()
+    private val modifiers = mutableListOf<ForesightBlock>()
 
     init {
         require(this.segments.isNotEmpty()) {
@@ -67,10 +66,8 @@ class Path(vararg segments: Segment) {
         return this
     }
 
-    fun modifiers(vararg modifiers: Modifier): Path {
-        this.modifiers.addAll(modifiers)
-        return this
-    }
+    /** Collect temporary settings for the active Pedro Foresight follower. */
+    fun modifiers(block: ForesightBlock) = apply { modifiers.add(block) }
 
     fun mirrored(): Path {
         val newPath = Path(*segments.map { it.mirrored() }.toTypedArray())
@@ -81,9 +78,10 @@ class Path(vararg segments: Segment) {
     }
 
     fun build(): PedroPath {
-        val paths = segments.map { it.build() }.toTypedArray()
+        val pathModifiers = modifiers.collectModifiers()
+        val paths = segments.map { it.build(pathModifiers) }.toTypedArray()
         val path = paths.singleOrNull() ?: Paths.path(*paths)
-        return path.heading(heading.asPedro()).with(modifiers)
+        return path.heading(heading.asPedro())
     }
 
     internal fun callbacks(): List<Pair<Double, () -> Unit>> =

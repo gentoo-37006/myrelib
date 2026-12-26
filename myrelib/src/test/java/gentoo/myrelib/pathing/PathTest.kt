@@ -1,11 +1,8 @@
 package gentoo.myrelib.pathing
 
-import com.pedropathing.config.Modifier
-import com.pedropathing.paths.PathTracker
 import gentoo.myrelib.math.Pose
 import gentoo.myrelib.math.assertPoseEquals
 import gentoo.myrelib.math.toPose
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,27 +20,6 @@ class PathTest {
         val global = path.linearHeading(0.0, 80.0).build().getSegments()
         assertPoseEquals(Pose(6.0, 0.0, 20.0), global[0].get(0.5).toPose())
         assertPoseEquals(Pose(18.0, 0.0, 60.0), global[1].get(0.5).toPose())
-    }
-
-    @Test
-    fun `mirrored segment modifiers apply only on their segment alongside path modifiers`() {
-        val active = mutableSetOf<String>()
-        fun modifier(name: String) = object : Modifier {
-            override fun apply() { active.add(name) }
-            override fun revert() { active.remove(name) }
-        }
-        val path = Path(
-            Linear(Pose(), Pose(10.0, 0.0)).modifiers(modifier("first")),
-            Linear(Pose(10.0, 0.0), Pose(20.0, 0.0)).modifiers(modifier("second"))
-        ).modifiers(modifier("all")).mirrored().build()
-        val tracker = PathTracker(path)
-        assertEquals(setOf("all", "first"), active)
-        assertPoseEquals(Pose(-5.0, 0.0, -180.0), tracker.current().get(0.5).toPose())
-        tracker.advance()
-        assertEquals(setOf("all", "second"), active)
-        assertPoseEquals(Pose(-15.0, 0.0, -180.0), tracker.current().get(0.5).toPose())
-        tracker.release()
-        assertTrue(active.isEmpty())
     }
 
     @Test

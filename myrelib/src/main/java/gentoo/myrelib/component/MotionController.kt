@@ -20,6 +20,8 @@ open class MotionController : Component() {
     private var follower: Follower? =
         hardware.hardwareMap?.let { BaseRobot.INSTANCE.followerFactory(it) }
 
+    internal val foresightConfig get() = (follower?.algorithm() as? Foresight)?.config
+
     private var segmentDistances: List<Double> = emptyList()
     private var lockedHeading: Double? = null
     private var fieldCentricHeading: Double? = null
@@ -215,6 +217,7 @@ open class MotionController : Component() {
         val previous = follower
         try {
             cleanupAll(
+                { previous?.stop() },
                 { previous?.drivetrain?.stop() },
                 { if(previous != null) PoseRepository.flush() },
             )
