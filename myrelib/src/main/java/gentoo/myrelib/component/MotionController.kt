@@ -7,12 +7,14 @@ import com.pedropathing.follower.ManualDrive
 import com.pedropathing.paths.Path
 import com.pedropathing.utils.Angle
 import gentoo.myrelib.math.Pose
+import gentoo.myrelib.math.Vector
 import gentoo.myrelib.math.toPedro
 import gentoo.myrelib.math.toPose
 import gentoo.myrelib.network.FieldPath
 import gentoo.myrelib.robot.BaseRobot
 import gentoo.myrelib.util.PoseRepository
 import gentoo.myrelib.util.cleanupAll
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.sign
 
@@ -45,6 +47,13 @@ open class MotionController : Component() {
     var speed = 0.0
         private set
 
+    /**
+     * Velocity over the field from the same update as [pose], in inches per second. Its direction
+     * is a field direction, not relative to the robot's heading.
+     */
+    var velocity = Vector()
+        private set
+
     /** Turn rate from the same update as [pose], in degrees per second, clockwise positive. */
     var turnRate = 0.0
         private set
@@ -61,6 +70,7 @@ open class MotionController : Component() {
         pose = updatedPose
         val velocity = follower.velocity()
         speed = hypot(velocity.vx, velocity.vy)
+        this.velocity = Vector(speed, Math.toDegrees(atan2(velocity.vx, velocity.vy)))
         // Pedro turns counter-clockwise positive, in radians
         turnRate = -Math.toDegrees(velocity.omega)
         PoseRepository.record(updatedPose)

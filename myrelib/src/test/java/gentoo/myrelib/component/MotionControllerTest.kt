@@ -368,6 +368,19 @@ class MotionControllerTest {
     }
 
     @Test
+    fun `velocity is over the field and does not depend on the robot's heading`() {
+        val fixture = fixture()
+        for(heading in listOf(0.0, 90.0, -135.0)) {
+            fixture.controller.setPose(Pose(0.0, 0.0, heading))
+            fixture.localizer.setVelocity(Velocity(3.0, -4.0, 0.0))
+            fixture.controller.tick()
+
+            assertEquals(3.0, fixture.controller.velocity.x, 1e-9)
+            assertEquals(-4.0, fixture.controller.velocity.y, 1e-9)
+        }
+    }
+
+    @Test
     fun `hold delegates a converted pose to Pedro`() {
         val fixture = fixture()
 

@@ -2,6 +2,7 @@ package gentoo.myrelib.hardware
 
 import com.qualcomm.robotcore.hardware.CRServoImplEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction
+import com.qualcomm.robotcore.hardware.PwmControl.PwmRange
 import com.qualcomm.robotcore.hardware.ServoControllerEx
 import com.qualcomm.robotcore.hardware.ServoImplEx
 import com.qualcomm.robotcore.hardware.configuration.typecontainers.ServoConfigurationType
@@ -87,6 +88,23 @@ class DirectionChangeTest {
     }
 
     @Test
+    fun `positional servo resends position after changing its PWM range`() {
+        val hardware = ServoOutput()
+        val device = ServoImplEx(hardware.controller, 0, ServoConfigurationType())
+        val servo = Servo(testDeviceScope(device), "device")
+        servo.position = 0.7
+
+        servo.pwmRange = PwmRange(500.0, 2500.0)
+        assertEquals(PwmRange(500.0, 2500.0), servo.pwmRange)
+        servo.position = 0.7
+        assertWrites(listOf(0.7, 0.7), hardware.positions)
+
+        servo.pwmRange = PwmRange(500.0, 2500.0)
+        servo.position = 0.7
+        assertWrites(listOf(0.7, 0.7), hardware.positions)
+    }
+
+    @Test
     fun `a slow position ramp crosses the servo threshold relative to the last write`() {
         val hardware = ServoOutput()
         val device = ServoImplEx(hardware.controller, 0, ServoConfigurationType())
@@ -135,12 +153,18 @@ private fun assertWrites(expected: List<Double>, actual: List<Double>) {
 
 private class ServoOutput {
     val positions = mutableListOf<Double>()
+    private var pwmRange = PwmRange.defaultRange
     val controller = Proxy.newProxyInstance(
         ServoControllerEx::class.java.classLoader,
         arrayOf(ServoControllerEx::class.java),
     ) { _, method, args ->
         when(method.name) {
             "setServoType", "forgetLastKnownPosition" -> null
+            "getServoPwmRange" -> pwmRange
+            "setServoPwmRange" -> {
+                pwmRange = args!![1] as PwmRange
+                null
+            }
             "setServoPosition" -> {
                 positions += args!![1] as Double
                 null
