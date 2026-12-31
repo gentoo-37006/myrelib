@@ -98,7 +98,8 @@ themselves.
 `StatefulComponent` owns a protected enum FSM. Keep transitions behind component
 methods. FSM callback registration and `changeState` share the
 `from(...) to ...` transition builder. FSM callback keys are `Transition`
-values. Callbacks register for each source.
+values. Callbacks register for each source. `any` is a `from(...)` with every
+state.
 `changeState` selects the first rule matching the entry state and commits after
 the block. Disabled components skip the block.
 

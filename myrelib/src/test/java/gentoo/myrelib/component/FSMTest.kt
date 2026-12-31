@@ -27,6 +27,32 @@ class FSMTest {
     }
 
     @Test
+    fun `any reaches a destination from every other state`() {
+        for(source in State.entries) {
+            val observed = mutableListOf<State>()
+            val fsm = FSM(source) {
+                transition[any to State.RUNNING] = { observed.add(state) }
+            }
+            fsm.state = State.RUNNING
+            assertEquals(State.RUNNING, fsm.state)
+            assertEquals(listOf(source) - State.RUNNING, observed)
+        }
+    }
+
+    @Test
+    fun `a later transition replaces any for its own source`() {
+        val observed = mutableListOf<String>()
+        val fsm = FSM(State.IDLE) {
+            transition[any to State.RUNNING] = { observed.add("any") }
+            transition[from(State.DONE) to State.RUNNING] = { observed.add("done") }
+        }
+        fsm.state = State.RUNNING
+        fsm.state = State.DONE
+        fsm.state = State.RUNNING
+        assertEquals(listOf("any", "done"), observed)
+    }
+
+    @Test
     fun `transition callbacks see the old state and same state assignments do nothing`() {
         val observed = mutableListOf<State>()
         val fsm = FSM(State.IDLE) {

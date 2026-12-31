@@ -31,7 +31,7 @@ abstract class StatefulComponent<State : Enum<State>> : Component {
 
     /** Rules evaluated against the state captured when a changeState block begins. */
     class Matcher<State : Enum<State>> internal constructor(private val current: State) :
-        Transition.Builder<State>() {
+        Transition.Builder<State>(current) {
         internal var selected: Transition<State>? = null
             private set
 

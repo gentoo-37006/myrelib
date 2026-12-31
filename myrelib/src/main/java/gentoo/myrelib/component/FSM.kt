@@ -1,7 +1,7 @@
 package gentoo.myrelib.component
 
 /** An opmode-thread state machine with optional transition callbacks and per-state ticks. */
-class FSM<State : Enum<State>>(initialState: State) : Transition.Builder<State>() {
+class FSM<State : Enum<State>>(initialState: State) : Transition.Builder<State>(initialState) {
     constructor(initialState: State, config: FSM<State>.() -> Unit) : this(initialState) {
         config()
     }

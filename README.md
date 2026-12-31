@@ -235,6 +235,16 @@ for every source in the transition. Inside `changeState { from(...) to ... }`,
 the first matching rule applies after the block. `changeState` skips disabled
 components.
 
+Use `any` in place of `from(...)` for every state:
+
+```kotlin
+transition[any to State.DONE] = { onFinish() }
+```
+
+Changing to the current state never runs a callback, so `any` is safe to use
+with its own destination. A callback registered later replaces an earlier one
+for the same source and destination, so put `any` before its exceptions.
+
 Extend `RobotOpMode(alliance)` and override `initStart`, `initTick`,
 `playStart`, `playTick`, and `playStop`. It uses the registered robot's `config`,
 refreshes bulk caches before initialization and each loop, ticks the scheduler and

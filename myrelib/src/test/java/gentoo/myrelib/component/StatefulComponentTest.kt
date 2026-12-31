@@ -47,6 +47,15 @@ class StatefulComponentTest {
     }
 
     @Test
+    fun `any matches every state in a changeState block`() {
+        for(source in State.entries) {
+            val component = TestComponent(source)
+            component.change { any to State.DONE }
+            assertEquals(State.DONE, component.state)
+        }
+    }
+
+    @Test
     fun `separate rules can select different destinations`() {
         for(source in listOf(State.READY, State.RUNNING)) {
             val component = TestComponent(source)

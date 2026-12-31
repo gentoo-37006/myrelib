@@ -17,11 +17,16 @@ class Transition<State : Enum<State>> private constructor(
 
     companion object {
         fun <State : Enum<State>> from(vararg states: State): Sources<State> =
-            Builder<State>().from(*states)
+            Sources(states.toList()) {}
     }
 
     /** Shared DSL for defining transitions from one or more source states. */
-    open class Builder<State : Enum<State>> internal constructor() {
+    open class Builder<State : Enum<State>> internal constructor(state: State) {
+        private val allStates = state.declaringJavaClass.enumConstants!!.toList()
+
+        /** Every state, including the destination. Changing to the current state does nothing. */
+        val any: Sources<State> get() = Sources(allStates, ::onDefined)
+
         fun from(vararg states: State): Sources<State> = Sources(states.toList(), ::onDefined)
 
         internal open fun onDefined(transition: Transition<State>) {}
